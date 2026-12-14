@@ -1,6 +1,6 @@
 # Repository settings
 
-What is set by hand on GitHub for `DamTchorzewski/framecraft` (settings cannot live in the files), as an owner
+What is set by hand on GitHub for `DamTchorzewski/browser-screen-recorder` (settings cannot live in the files), as an owner
 checklist. The rules behind each item: `reops/standards/github-settings.md` and `reops/standards/open-source.md`.
 Created on 2026-12-14 as a **private** repository with `main` and `develop`; nothing below has been changed yet.
 
@@ -14,7 +14,7 @@ export right in your browser.` (already set by `gh repo create`)
 - Show _Releases_ and _Packages_, hide _Deployments_.
 
 ```bash
-gh repo edit DamTchorzewski/framecraft --homepage https://framecraft.damreboot.pl \
+gh repo edit DamTchorzewski/browser-screen-recorder --homepage https://framecraft.damreboot.pl \
   --add-topic vue3,typescript,screen-recorder,webcodecs,video-editor,local-first,pinia,canvas,webgl,mediabunny,open-source,productivity
 ```
 
@@ -42,7 +42,7 @@ gh repo edit DamTchorzewski/framecraft --homepage https://framecraft.damreboot.p
       (the first six exist by default):
 
 ```bash
-gh label create breaking --repo DamTchorzewski/framecraft --color B60205 --description "Breaks a file format, setting or API"
+gh label create breaking --repo DamTchorzewski/browser-screen-recorder --color B60205 --description "Breaks a file format, setting or API"
 ```
 
 ## Firebase and DNS (owner)

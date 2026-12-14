@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/DamTchorzewski/framecraft/actions/workflows/deploy.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/DamTchorzewski/framecraft/deploy.yml?branch=main&style=flat&label=CI"></a>
+  <a href="https://github.com/DamTchorzewski/browser-screen-recorder/actions/workflows/deploy.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/DamTchorzewski/browser-screen-recorder/deploy.yml?branch=main&style=flat&label=CI"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue?style=flat"></a>
   <img alt="Vue 3" src="https://img.shields.io/badge/Vue-3.5-42b883?style=flat">
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat">
