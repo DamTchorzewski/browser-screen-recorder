@@ -31,7 +31,9 @@ src/
 
 Folders appear with the milestone that needs them. Since M1: `engine/storage/` (the OPFS media store,
 [ADR 0003](adr/0003-store-recordings-as-chunks-in-opfs.md)), `db/schema.ts`, `features/recorder/` (capture, the
-recording session, the setup form) and `features/projects/` (the repository, the raw player).
+recording session, the setup form) and `features/projects/` (the repository). Since M2: `engine/compositor/` (the
+style schema, the layout math, the WebGL2 renderer, [ADR 0004](adr/0004-one-pass-webgl2-compositor.md)) and
+`features/editor/` (the preview, the inspector, the style state).
 
 ## Recording
 
@@ -42,6 +44,16 @@ recording session, the setup form) and `features/projects/` (the repository, the
 3. Stop waits for the last chunks, marks the project `ready` with its size and a thumbnail, and opens it.
 4. On the next visit to the project list, a project still marked `recording` becomes `interrupted` (or is removed
    when it has no chunk).
+
+## The studio look
+
+1. A project's `style` (Dexie, `ProjectStyle` in `engine/compositor/style.ts`) holds the aspect, background
+   (gradient, colour, image from the `assets` table, or the blurred recording), padding, corners, shadow and the
+   camera bubble. Lengths are points (1/1080 of the output's shorter side); `parseStyle` repairs a stored style
+   field by field.
+2. `computeLayout` turns a style and the sizes into rectangles; `Compositor.render` draws them in one shader pass.
+3. The editor keeps the style in memory, redraws on the next animation frame after an edit, and saves 300 ms after
+   the last change.
 
 ## Rules
 

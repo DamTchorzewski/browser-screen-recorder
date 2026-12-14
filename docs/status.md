@@ -2,16 +2,16 @@
 
 What works, what waits, what is missing, per milestone of [plan.md](plan.md). As of 2026-12-14.
 
-| Milestone | Branch                    | State       | Notes                                                        |
-| --------- | ------------------------- | ----------- | ------------------------------------------------------------ |
-| M0        | `chore/bootstrap`         | merged      | tooling, CI, community files, docs, design tokens, app shell |
-| M1        | `feat/recorder`           | in review   | screen, camera, mic → OPFS chunks; projects; raw playback    |
-| M2        | `feat/compositor`         | not started |                                                              |
-| M3        | `feat/export`             | not started |                                                              |
-| M4        | `feat/timeline-editor`    | not started |                                                              |
-| M5        | `feat/auto-zoom`          | not started |                                                              |
-| M6        | `feat/smart-blur-presets` | not started |                                                              |
-| M7        | `chore/launch`            | not started |                                                              |
+| Milestone | Branch                    | State       | Notes                                                         |
+| --------- | ------------------------- | ----------- | ------------------------------------------------------------- |
+| M0        | `chore/bootstrap`         | merged      | tooling, CI, community files, docs, design tokens, app shell  |
+| M1        | `feat/recorder`           | merged      | screen, camera, mic → OPFS chunks; projects; raw playback     |
+| M2        | `feat/compositor`         | in review   | WebGL2 compositor, inspector; 60 fps on a mid laptop unproven |
+| M3        | `feat/export`             | not started |                                                               |
+| M4        | `feat/timeline-editor`    | not started |                                                               |
+| M5        | `feat/auto-zoom`          | not started |                                                               |
+| M6        | `feat/smart-blur-presets` | not started |                                                               |
+| M7        | `chore/launch`            | not started |                                                               |
 
 ## Waiting for the owner
 
