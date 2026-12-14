@@ -10,6 +10,7 @@ the date and the reason. A changed decision gets a new row; the old one says it 
 | [0001](adr/0001-browser-only-vue-app.md)               | Browser-only Vue 3 app with no server                       | accepted |
 | [0002](adr/0002-track-the-cursor-from-the-video.md)    | Keep the cursor in the capture and track it from the frames | accepted |
 | [0003](adr/0003-store-recordings-as-chunks-in-opfs.md) | Store each recording as one-second chunk files in OPFS      | accepted |
+| [0004](adr/0004-one-pass-webgl2-compositor.md)         | Draw each frame in one WebGL2 pass; style lengths in points | accepted |
 
 ## Other decisions
 
