@@ -29,7 +29,19 @@ src/
   styles/         main.css: the tokens (light and dark) and Tailwind
 ```
 
-Folders appear with the milestone that needs them; `features/` and `engine/` are filled from M1 on.
+Folders appear with the milestone that needs them. Since M1: `engine/storage/` (the OPFS media store,
+[ADR 0003](adr/0003-store-recordings-as-chunks-in-opfs.md)), `db/schema.ts`, `features/recorder/` (capture, the
+recording session, the setup form) and `features/projects/` (the repository, the raw player).
+
+## Recording
+
+1. `captureStreams` asks for the screen first (while the click still counts as a gesture), then the camera and the
+   microphone; the system audio and the microphone are mixed with Web Audio into the screen stream.
+2. After the countdown, `RecordingSession` starts one `MediaRecorder` per track with a 1 s timeslice and writes each
+   chunk to OPFS in order; after each screen chunk the measured duration is saved to the project.
+3. Stop waits for the last chunks, marks the project `ready` with its size and a thumbnail, and opens it.
+4. On the next visit to the project list, a project still marked `recording` becomes `interrupted` (or is removed
+   when it has no chunk).
 
 ## Rules
 

@@ -1,0 +1,44 @@
+import Dexie, { type EntityTable } from "dexie";
+import type { TrackKind } from "@/engine/storage/media-store";
+
+/** What was recorded for one track. The media itself is in OPFS (engine/storage). */
+export interface TrackInfo {
+  kind: TrackKind;
+  mimeType: string;
+  width: number;
+  height: number;
+  /** Milliseconds after the start of the screen track at which this track starts (camera sync). */
+  offsetMs: number;
+  hasAudio: boolean;
+}
+
+export type ProjectStatus = "recording" | "ready" | "interrupted";
+
+export interface Project {
+  id: string;
+  name: string;
+  status: ProjectStatus;
+  createdAt: number;
+  updatedAt: number;
+  /** Length of the recording without pauses, measured while recording (WebM files carry no duration). */
+  durationMs: number;
+  tracks: TrackInfo[];
+  /** A small WebP of the first second, for the project list. */
+  thumbnail?: Blob;
+  /** Bytes in OPFS, updated when the recording stops. */
+  sizeBytes: number;
+}
+
+/** The IndexedDB database. Bump the version and add an upgrade when a field changes meaning. */
+export class FrameCraftDb extends Dexie {
+  projects!: EntityTable<Project, "id">;
+
+  constructor(name = "framecraft") {
+    super(name);
+    this.version(1).stores({
+      projects: "id, updatedAt, status",
+    });
+  }
+}
+
+export const db = new FrameCraftDb();

@@ -23,6 +23,7 @@ Chromium runs with fake media devices (`--use-fake-device-for-media-stream`, `--
 | `smoke.spec.ts`          | every route answers 200 with one visible `<h1>`, no console error, no horizontal scroll, **no request to another host**; the skip link |
 | `a11y.spec.ts`           | axe, WCAG 2.2 AA, light and dark, every route                                                                                          |
 | `reduced-motion.spec.ts` | no running animation with `prefers-reduced-motion: reduce`                                                                             |
+| `record.spec.ts`         | records 5 s of the fake screen, camera and microphone, reloads, plays it back, lists and deletes it (desktop only)                     |
 | `theme.spec.ts`          | the theme switch applies at once and survives a reload                                                                                 |
 
 There is no `cookies.spec.ts`: the app sets no cookie and asks for no consent ([decisions.md](decisions.md)); the

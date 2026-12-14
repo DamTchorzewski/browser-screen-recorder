@@ -9,6 +9,13 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Projects" },
   },
   {
+    path: "/projects/:id",
+    name: "project",
+    component: () => import("./routes/ProjectPage.vue"),
+    props: true,
+    meta: { title: "Project" },
+  },
+  {
     path: "/record",
     name: "record",
     component: () => import("./routes/RecordPage.vue"),
