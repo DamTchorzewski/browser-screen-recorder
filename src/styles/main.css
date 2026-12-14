@@ -1,0 +1,167 @@
+@import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
+
+/* Class-based dark mode: the theme preference (system, light, dark) is resolved by public/theme-init.js
+   before the first paint and kept in sync by the preferences store. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * FrameCraft tokens. The light theme is the cutting mat of an editing bench (cool grey, ink, a faint grid);
+ * the dark theme is the darkroom (Prussian night, a sodium safelight). Red is reserved for "recording".
+ * Names follow shadcn-vue so its components pick them up. Contrast is checked in src/styles/tokens.test.ts.
+ */
+:root {
+  --background: #e6ebef;
+  --foreground: #17202b;
+  --card: #f6f8fa;
+  --card-foreground: #17202b;
+  --popover: #f6f8fa;
+  --popover-foreground: #17202b;
+  --primary: #e3a21a;
+  --primary-foreground: #1a1300;
+  --secondary: #d8e0e7;
+  --secondary-foreground: #17202b;
+  --muted: #dce3e9;
+  --muted-foreground: #4a5868;
+  --accent: #d3dce4;
+  --accent-foreground: #17202b;
+  --accent-text: #7a4e00;
+  --destructive: #b3261e;
+  --destructive-foreground: #ffffff;
+  --record: #c8102e;
+  --record-foreground: #ffffff;
+  --border: #c3ccd6;
+  --input: #687686;
+  --ring: #17202b;
+  --grid-line: rgb(23 32 43 / 0.055);
+  --grid-major: rgb(23 32 43 / 0.09);
+  --crop: #17202b;
+  --radius: 0.5rem;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0e1726;
+  --foreground: #e8edf3;
+  --card: #152238;
+  --card-foreground: #e8edf3;
+  --popover: #152238;
+  --popover-foreground: #e8edf3;
+  --primary: #f2b33d;
+  --primary-foreground: #1a1300;
+  --secondary: #1d2d47;
+  --secondary-foreground: #e8edf3;
+  --muted: #1a2940;
+  --muted-foreground: #9fadc0;
+  --accent: #233654;
+  --accent-foreground: #e8edf3;
+  --accent-text: #f2b33d;
+  --destructive: #ff8a80;
+  --destructive-foreground: #1a0503;
+  --record: #ff5a6e;
+  --record-foreground: #1a0306;
+  --border: #2a3b56;
+  --input: #6a7d99;
+  --ring: #f2b33d;
+  --grid-line: rgb(232 237 243 / 0.035);
+  --grid-major: rgb(232 237 243 / 0.07);
+  --crop: #f2b33d;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-text: var(--accent-text);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-record: var(--record);
+  --color-record-foreground: var(--record-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-crop: var(--crop);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    font-family: var(--font-sans);
+    font-variation-settings: normal;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+  h1,
+  h2,
+  h3 {
+    font-stretch: 118%;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  /* The cutting mat: a minor grid every 24 px and a major line every 120 px. */
+  .bg-mat {
+    background-color: var(--background);
+    background-image:
+      linear-gradient(var(--grid-major) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size:
+      120px 120px,
+      120px 120px,
+      24px 24px,
+      24px 24px;
+  }
+  /* Timecodes and sizes: condensed, tabular figures. */
+  .font-timecode {
+    font-stretch: 85%;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+  }
+  .font-expanded {
+    font-stretch: 125%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
