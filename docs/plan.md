@@ -10,7 +10,7 @@ the starting point; each architecture choice becomes an ADR in `docs/adr/` when 
 camera and microphone, and get a polished video (background, padding, rounded window, shadow, smooth cursor, automatic
 zoom on activity, blurred secrets) exported as MP4, WebM or GIF without uploading anything.
 
-- Repository: `framecraft`, MIT, holder DamReboot IT Damian Chabracki, private until `v1.0.0`.
+- Repository: `browser-screen-recorder`, MIT, holder DamReboot IT Damian Chabracki, private until `v1.0.0`.
 - About: `Local-first, open-source screen recorder & studio beautifier. Auto-zoom, smart blur, and WebCodecs export right in your browser.`
 - Topics: `vue3`, `typescript`, `screen-recorder`, `webcodecs`, `video-editor`, `local-first`, `pinia`, `canvas`,
   `webgl`, `mediabunny`, `open-source`, `productivity`.
