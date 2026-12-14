@@ -4,8 +4,8 @@ What works, what waits, what is missing, per milestone of [plan.md](plan.md). As
 
 | Milestone | Branch                    | State       | Notes                                                        |
 | --------- | ------------------------- | ----------- | ------------------------------------------------------------ |
-| M0        | `chore/bootstrap`         | in progress | tooling, CI, community files, docs, design tokens, app shell |
-| M1        | `feat/recorder`           | not started |                                                              |
+| M0        | `chore/bootstrap`         | merged      | tooling, CI, community files, docs, design tokens, app shell |
+| M1        | `feat/recorder`           | in review   | screen, camera, mic → OPFS chunks; projects; raw playback    |
 | M2        | `feat/compositor`         | not started |                                                              |
 | M3        | `feat/export`             | not started |                                                              |
 | M4        | `feat/timeline-editor`    | not started |                                                              |
