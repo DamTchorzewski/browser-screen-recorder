@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc -b --noEmit && vite build && node scripts/postbuild.mjs",
-    "preview": "vite preview --port 4173 --strictPort",
+    "preview": "vite preview --port 4181 --strictPort",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "typecheck": "vue-tsc -b --noEmit",

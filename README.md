@@ -50,7 +50,7 @@ Requirements: Node 22 (`.nvmrc`), pnpm 11 (`packageManager`), a Chromium browser
 | ---------------------- | ----------------------------------------------------------------- |
 | `pnpm dev`             | dev server                                                        |
 | `pnpm build`           | typecheck, production build to `dist/`, size budget               |
-| `pnpm preview`         | serves `dist/` with the production headers on port 4173           |
+| `pnpm preview`         | serves `dist/` with the production headers on port 4181           |
 | `pnpm check`           | format, lint, typecheck, unit tests                               |
 | `pnpm test`            | unit tests (Vitest)                                               |
 | `pnpm test:e2e`        | end-to-end tests (Playwright, desktop and mobile, light and dark) |

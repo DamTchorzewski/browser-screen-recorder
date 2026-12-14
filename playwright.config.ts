@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 4173;
+const PORT = 4181;
 /** Chromium flags that replace the camera, microphone and screen picker with fakes (no prompt, no device). */
 const FAKE_MEDIA = [
   "--use-fake-device-for-media-stream",
