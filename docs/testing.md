@@ -1,0 +1,31 @@
+# Testing
+
+How the tests are organised and run. When they run (pull request, `main`, tags) is in
+[deployment.md](deployment.md); the standard is `reops/standards/testing.md`.
+
+## Unit tests: `pnpm test`
+
+Vitest with jsdom, next to the code (`src/lib/format.ts` → `src/lib/format.test.ts`). They cover the logic without a
+browser: formatting, the capability probe, the theme, the token contrast (WCAG ratios read from `main.css`), and
+from M1 on the timeline model, the compositor layout math, the analysis algorithms and the schemas. IndexedDB is
+provided by `fake-indexeddb` (`src/test-setup.ts`).
+
+## End-to-end tests: `pnpm test:e2e`
+
+Playwright in `tests/e2e/`, against the production build served by `vite preview` with the production headers
+(CSP and `Permissions-Policy` from `firebase.json`). Two projects: `desktop` (1440 × 900) and `mobile` (Pixel 7).
+Chromium runs with fake media devices (`--use-fake-device-for-media-stream`, `--use-fake-ui-for-media-stream`,
+`--auto-select-desktop-capture-source`), so recording works without a prompt or a camera.
+
+| File                     | Proves                                                                                                                                 |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `helpers.ts`             | `ROUTES`, `trackErrors(page)`, `blockExternalRequests(page)`                                                                           |
+| `smoke.spec.ts`          | every route answers 200 with one visible `<h1>`, no console error, no horizontal scroll, **no request to another host**; the skip link |
+| `a11y.spec.ts`           | axe, WCAG 2.2 AA, light and dark, every route                                                                                          |
+| `reduced-motion.spec.ts` | no running animation with `prefers-reduced-motion: reduce`                                                                             |
+| `theme.spec.ts`          | the theme switch applies at once and survives a reload                                                                                 |
+
+There is no `cookies.spec.ts`: the app sets no cookie and asks for no consent ([decisions.md](decisions.md)); the
+"no network" assertion in the smoke test replaces it.
+
+The first run needs the browser: `pnpm exec playwright install chromium`.
