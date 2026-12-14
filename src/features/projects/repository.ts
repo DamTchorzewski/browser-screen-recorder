@@ -1,4 +1,5 @@
-import type { FrameCraftDb, Project, TrackInfo } from "@/db/schema";
+import type { Asset, FrameCraftDb, Project, TrackInfo } from "@/db/schema";
+import { styleSchema, type ProjectStyle } from "@/engine/compositor/style";
 import type { MediaStore } from "@/engine/storage/media-store";
 
 const nameFormatter = new Intl.DateTimeFormat("en", {
@@ -68,9 +69,42 @@ export class ProjectRepository {
     await this.db.projects.update(id, { name: trimmed.slice(0, 120), updatedAt: this.now() });
   }
 
+  /** Saves the look of a project. Throws on a style that does not validate (a bug, never user input). */
+  async setStyle(id: string, style: ProjectStyle): Promise<void> {
+    await this.db.projects.update(id, { style: styleSchema.parse(style), updatedAt: this.now() });
+  }
+
   async remove(id: string): Promise<void> {
+    const project = await this.db.projects.get(id);
     await this.media.deleteProject(id);
     await this.db.projects.delete(id);
+    const bg = project?.style?.background;
+    if (bg?.kind === "image") await this.removeAssetIfUnused(bg.assetId);
+  }
+
+  /** Stores a background image and returns its id. */
+  async addAsset(asset: Omit<Asset, "id" | "createdAt">): Promise<string> {
+    const id = this.newId();
+    await this.db.assets.add({ ...asset, id, createdAt: this.now() });
+    return id;
+  }
+
+  getAsset(id: string): Promise<Asset | undefined> {
+    return this.db.assets.get(id);
+  }
+
+  listAssets(): Promise<Asset[]> {
+    return this.db.assets.orderBy("createdAt").reverse().toArray();
+  }
+
+  /** Deletes an image that no project uses any more; returns whether it was deleted. */
+  async removeAssetIfUnused(assetId: string): Promise<boolean> {
+    const users = await this.db.projects
+      .filter((p) => p.style?.background.kind === "image" && p.style.background.assetId === assetId)
+      .count();
+    if (users > 0) return false;
+    await this.db.assets.delete(assetId);
+    return true;
   }
 
   /**

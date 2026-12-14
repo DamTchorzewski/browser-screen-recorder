@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FrameCraftDb, type TrackInfo } from "@/db/schema";
+import { defaultStyle } from "@/engine/compositor/style";
 import { MemoryMediaStore } from "@/engine/storage/opfs-store";
 import { defaultProjectName, ProjectRepository } from "./repository";
 
@@ -81,5 +82,33 @@ describe("ProjectRepository", () => {
     expect(await repo.get("p1")).toMatchObject({ status: "interrupted", sizeBytes: 3 });
     expect(await repo.get("p2")).toBeUndefined();
     expect((await repo.get("p3"))?.status).toBe("recording");
+  });
+
+  it("saves a valid style and refuses an invalid one", async () => {
+    await repo.create([screen]);
+    const style = { ...defaultStyle(), padding: 12 };
+    await repo.setStyle("p1", style);
+    expect((await repo.get("p1"))?.style).toEqual(style);
+    await expect(repo.setStyle("p1", { ...style, padding: -1 })).rejects.toThrow();
+  });
+
+  it("keeps a background image while a project uses it", async () => {
+    const img = {
+      kind: "background" as const,
+      name: "a.png",
+      blob: new Blob(["x"]),
+      width: 4,
+      height: 3,
+    };
+    await repo.create([screen]); // p1
+    await repo.create([screen]); // p2
+    const assetId = await repo.addAsset(img); // p3 (the id counter is shared)
+    const style = { ...defaultStyle(), background: { kind: "image" as const, assetId } };
+    await repo.setStyle("p1", style);
+    await repo.setStyle("p2", style);
+    await repo.remove("p1");
+    expect(await repo.getAsset(assetId)).toBeDefined();
+    await repo.remove("p2");
+    expect(await repo.getAsset(assetId)).toBeUndefined();
   });
 });

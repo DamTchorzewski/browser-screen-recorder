@@ -7,13 +7,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLiveQuery } from "@/composables/useLiveQuery";
 import DeleteProjectDialog from "@/features/projects/DeleteProjectDialog.vue";
-import RawPlayer from "@/features/projects/RawPlayer.vue";
+import StudioPreview from "@/features/editor/StudioPreview.vue";
+import StyleInspector from "@/features/editor/StyleInspector.vue";
+import { useProjectStyle } from "@/features/editor/useProjectStyle";
 import { projects } from "@/features/projects/services";
 import { formatBytes } from "@/lib/format";
 
 const props = defineProps<{ id: string }>();
 const router = useRouter();
 const { data: project, loaded } = useLiveQuery(() => projects.get(props.id), [() => props.id]);
+
+const { data: assets } = useLiveQuery(() => projects.listAssets());
+const { style, backgroundImage, addBackground, uploadError } = useProjectStyle(project);
+const hasCamera = computed(() => project.value?.tracks.some((t) => t.kind === "camera") ?? false);
 
 const name = ref("");
 const nameError = ref<string | null>(null);
@@ -44,7 +50,7 @@ const size = computed(() => (project.value ? formatBytes(project.value.sizeBytes
 </script>
 
 <template>
-  <div class="mx-auto flex max-w-5xl flex-col gap-6">
+  <div class="mx-auto flex max-w-7xl flex-col gap-6">
     <RouterLink
       to="/"
       class="flex items-center gap-2 self-start rounded-sm text-sm text-muted-foreground hover:text-foreground"
@@ -77,12 +83,36 @@ const size = computed(() => (project.value ? formatBytes(project.value.sizeBytes
       <p v-if="project.status === 'interrupted'" class="text-accent-text">
         This recording was interrupted. It plays up to the last second that was saved.
       </p>
-      <RawPlayer :project="project" />
-      <p class="font-timecode text-sm text-muted-foreground">
-        {{ project.tracks.find((t) => t.kind === "screen")?.width }} ×
-        {{ project.tracks.find((t) => t.kind === "screen")?.height }} / {{ size }} /
-        {{ project.tracks.some((t) => t.hasAudio) ? "with sound" : "no sound" }}
-      </p>
+      <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
+        <div class="flex min-w-0 flex-col gap-3">
+          <StudioPreview
+            v-if="style"
+            :project="project"
+            :style-value="style"
+            :background-image="backgroundImage"
+          />
+          <p class="font-timecode text-sm text-muted-foreground">
+            Recorded {{ project.tracks.find((t) => t.kind === "screen")?.width }} ×
+            {{ project.tracks.find((t) => t.kind === "screen")?.height }} / {{ size }} /
+            {{ project.tracks.some((t) => t.hasAudio) ? "with sound" : "no sound" }}
+          </p>
+        </div>
+        <aside
+          v-if="style"
+          class="rounded-lg border bg-card p-5 lg:sticky lg:top-6"
+          aria-label="Look of the video"
+        >
+          <StyleInspector
+            v-model="style"
+            :has-camera="hasCamera"
+            :assets="assets ?? []"
+            @upload="addBackground"
+          />
+          <p v-if="uploadError" role="alert" class="mt-3 text-sm text-destructive">
+            {{ uploadError }}
+          </p>
+        </aside>
+      </div>
     </template>
 
     <div v-else-if="loaded" class="flex flex-col items-start gap-4">
