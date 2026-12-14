@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from "dexie";
+import type { ProjectStyle } from "@/engine/compositor/style";
 import type { TrackKind } from "@/engine/storage/media-store";
 
 /** What was recorded for one track. The media itself is in OPFS (engine/storage). */
@@ -27,16 +28,35 @@ export interface Project {
   thumbnail?: Blob;
   /** Bytes in OPFS, updated when the recording stops. */
   sizeBytes: number;
+  /** The look (background, padding, camera bubble). Missing on projects from before M2: read it with parseStyle. */
+  style?: ProjectStyle;
+}
+
+/** A file the user brought in, such as a background image. Kept until no project uses it. */
+export interface Asset {
+  id: string;
+  kind: "background";
+  name: string;
+  blob: Blob;
+  width: number;
+  height: number;
+  createdAt: number;
 }
 
 /** The IndexedDB database. Bump the version and add an upgrade when a field changes meaning. */
 export class FrameCraftDb extends Dexie {
   projects!: EntityTable<Project, "id">;
+  assets!: EntityTable<Asset, "id">;
 
   constructor(name = "framecraft") {
     super(name);
     this.version(1).stores({
       projects: "id, updatedAt, status",
+    });
+    // v2 (M2): background images. The project style needs no index and no upgrade: parseStyle fills it in.
+    this.version(2).stores({
+      projects: "id, updatedAt, status",
+      assets: "id, kind, createdAt",
     });
   }
 }

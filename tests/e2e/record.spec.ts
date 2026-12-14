@@ -45,8 +45,8 @@ test.describe("recording", () => {
     await page.emulateMedia({ colorScheme: "dark" });
     await expectAccessible(page);
 
-    const video = page.getByTestId("raw-screen");
-    await expect(video).toBeVisible();
+    const video = page.getByTestId("screen-video");
+    await expect(page.getByTestId("preview")).toBeVisible();
     await page.getByRole("button", { name: "Play" }).click();
     await expect
       .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 10_000 })

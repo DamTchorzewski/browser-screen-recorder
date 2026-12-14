@@ -35,3 +35,20 @@ export function blockExternalRequests(page: Page, baseURL: string): { check: () 
     },
   };
 }
+
+/** Records a short clip with the fake devices and waits for its project page. Returns the project URL. */
+export async function recordClip(
+  page: Page,
+  { seconds = 2, camera = true }: { seconds?: number; camera?: boolean } = {},
+): Promise<string> {
+  await page.goto("/record");
+  if (camera) await page.getByRole("switch", { name: "Camera bubble" }).click();
+  const countdown = page.getByRole("switch", { name: "3-second countdown" });
+  if ((await countdown.getAttribute("aria-checked")) === "true") await countdown.click();
+  await page.getByRole("button", { name: "Choose what to share" }).click();
+  await expect(page.getByText("Recording", { exact: true })).toBeVisible();
+  await page.waitForTimeout(seconds * 1000 + 200);
+  await page.getByRole("button", { name: "Stop and save" }).click();
+  await expect(page).toHaveURL(/\/projects\/[\w-]+$/);
+  return page.url();
+}
