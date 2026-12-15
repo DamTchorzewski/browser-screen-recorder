@@ -27,26 +27,26 @@ README.
 
 ## Checklist (owner)
 
-- [ ] **1. Pull requests**: Settings → General → Pull Requests: _Allow merge commits_ (message: "Pull request title and
+- [x] **1. Pull requests**: Settings → General → Pull Requests: _Allow merge commits_ (message: "Pull request title and
       description") and _Allow rebase merging_ on, _Allow squash merging_ off, _Automatically delete head branches_ off.
 - [x] **2. Rulesets** (solo profile): `Protect history` (`main`, `develop`), `Protect main` (merge commit only),
       `Protect develop` (rebase only, branch up to date), with the required checks below.
 - [x] **3. Environment `production`** (Deployment branches: `main`): variables `FIREBASE_PROJECT`,
       `GCP_SERVICE_ACCOUNT`, `GCP_WORKLOAD_IDENTITY_PROVIDER`; no secret ([deployment.md](deployment.md#keyless-deploy)).
-- [ ] **4. Actions**: Settings → Actions → General: _Require approval for all outside collaborators_; _Workflow
-      permissions_: _Read repository contents and packages permissions_.
+- [x] **4. Actions**: Settings → Actions → General: _Workflow permissions_: _Read repository contents and packages
+      permissions_. At the launch (GitHub refuses it while private): _Require approval for all outside collaborators_.
 - [x] **5. Default branch** `main`.
-- [ ] **6. Code security**: Dependabot alerts, Dependabot security updates, Secret scanning, Push protection; at the
-      launch also **Private vulnerability reporting** and **CodeQL default setup** (JavaScript/TypeScript, GitHub
-      Actions).
-- [ ] **7. Pull request creation**: private → _Collaborators only_; public → _All users_, and fork pull requests from
-      first-time contributors need approval to run workflows.
+- [x] **6. Code security**: Dependabot alerts and Dependabot security updates on. At the launch (not available while
+      private): **Secret scanning**, **Push protection**, **Private vulnerability reporting** and **CodeQL default
+      setup** (JavaScript/TypeScript, GitHub Actions).
+- [x] **7. Pull request creation**: _Collaborators only_ while private. At the launch: _All users_, and fork pull
+      requests from first-time contributors need approval to run workflows.
 - [x] **Features**: Issues on, Wiki off, Projects off, Sponsorships off; **Discussions on at the launch**
       (Announcements, Q&A, Ideas, Show and tell).
 - [x] **Labels**: `bug`, `enhancement`, `documentation`, `good first issue`, `help wanted`, `question`, `breaking`,
       `blocker` exist.
-- [ ] **At the launch**: Settings → General → Social preview → `docs/images/social-preview.png` (1280 × 640);
-      **Immutable releases** on; the description above; visibility Public.
+- [ ] **At the launch**: visibility Public; Settings → General → Social preview → `docs/images/social-preview.png`
+      (1280 × 640); **Immutable releases** on; Discussions on; then the "At the launch" parts of items 4, 6 and 7.
 
 ## Firebase and DNS
 
