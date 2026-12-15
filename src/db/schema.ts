@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from "dexie";
 import type { ProjectStyle } from "@/engine/compositor/style";
+import type { Edit } from "@/engine/timeline/edit";
 import type { TrackKind } from "@/engine/storage/media-store";
 
 /** What was recorded for one track. The media itself is in OPFS (engine/storage). */
@@ -30,6 +31,8 @@ export interface Project {
   sizeBytes: number;
   /** The look (background, padding, camera bubble). Missing on projects from before M2: read it with parseStyle. */
   style?: ProjectStyle;
+  /** The cut: kept segments, speeds and zooms. Missing until the first edit: read it with parseEdit. */
+  edit?: Edit;
 }
 
 /** A file the user brought in, such as a background image. Kept until no project uses it. */

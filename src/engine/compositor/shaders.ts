@@ -22,6 +22,8 @@ in vec2 v_px;
 out vec4 outColor;
 
 uniform vec2 u_output;
+// The part of the frame to show, in output pixels (x, y, width, height): the zoom. The camera bubble is not zoomed.
+uniform vec4 u_view;
 
 // Background: 0 gradient, 1 solid, 2 image, 3 blurred recording.
 uniform int u_bgKind;
@@ -91,7 +93,7 @@ vec3 background(vec2 p) {
 }
 
 void main() {
-  vec2 p = v_px;
+  vec2 p = u_view.xy + v_px / u_output * u_view.zw;
   vec3 color = background(p);
 
   // Window shadow, then the window.
@@ -108,6 +110,7 @@ void main() {
 
   // Camera bubble with a small shadow and a hairline edge.
   if (u_hasCamera) {
+    p = v_px;
     float side = u_cam.z;
     float dc = sdRoundRect(p, u_cam, u_camRadius);
     float camShadow = shadowFalloff(sdRoundRect(p - vec2(0.0, side * 0.03), u_cam, u_camRadius), side * 0.12);
@@ -125,7 +128,7 @@ void main() {
   }
 
   // Dither to hide banding in smooth gradients and shadows (one 8-bit step at most).
-  color += (hash(p) - 0.5) / 255.0;
+  color += (hash(v_px) - 0.5) / 255.0;
   outColor = vec4(color, 1.0);
 }
 `;
