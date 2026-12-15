@@ -33,7 +33,9 @@ Folders appear with the milestone that needs them. Since M1: `engine/storage/` (
 [ADR 0003](adr/0003-store-recordings-as-chunks-in-opfs.md)), `db/schema.ts`, `features/recorder/` (capture, the
 recording session, the setup form) and `features/projects/` (the repository). Since M2: `engine/compositor/` (the
 style schema, the layout math, the WebGL2 renderer, [ADR 0004](adr/0004-one-pass-webgl2-compositor.md)) and
-`features/editor/` (the preview, the inspector, the style state).
+`features/editor/` (the preview, the inspector, the style state). Since M3: `engine/codec/` (export settings, the
+export job, the GIF writer) and `features/export/` (the worker, the dialog,
+[ADR 0005](adr/0005-export-in-a-worker-to-opfs.md)).
 
 ## Recording
 
