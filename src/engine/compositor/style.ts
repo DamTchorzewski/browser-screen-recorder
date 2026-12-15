@@ -61,6 +61,8 @@ export const styleSchema = z.object({
     size: z.number().min(0.5).max(3),
     /** A ring where the cursor clicks. */
     clicks: z.boolean(),
+    /** Hide the drawn cursor while it rests (IDLE_HIDE seconds); missing on styles from before v1.0. */
+    hideIdle: z.boolean().default(false),
   }),
 });
 export type ProjectStyle = z.infer<typeof styleSchema>;
@@ -89,7 +91,7 @@ export function defaultStyle(): ProjectStyle {
     radius: 18,
     shadow: { size: 60, opacity: 0.45 },
     camera: { visible: true, position: "bottom-right", shape: "circle", size: 240 },
-    cursor: { smooth: true, size: 1.25, clicks: true },
+    cursor: { smooth: true, size: 1.25, clicks: true, hideIdle: true },
   };
 }
 

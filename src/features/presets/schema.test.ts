@@ -79,7 +79,7 @@ describe("presets", () => {
   it("publishes the JSON Schema the files point to", () => {
     const file = resolve(__dirname, "../../../public/schemas/preset-v1.json");
     const schema = {
-      ...z.toJSONSchema(presetSchema, { target: "draft-2020-12" }),
+      ...z.toJSONSchema(presetSchema, { target: "draft-2020-12", io: "input" }),
       $id: PRESET_SCHEMA_URL,
       title: "FrameCraft preset",
     };

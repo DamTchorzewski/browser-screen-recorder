@@ -62,8 +62,7 @@
           "required": [
             "size",
             "opacity"
-          ],
-          "additionalProperties": false
+          ]
         },
         "camera": {
           "type": "object",
@@ -99,8 +98,7 @@
             "position",
             "shape",
             "size"
-          ],
-          "additionalProperties": false
+          ]
         },
         "cursor": {
           "type": "object",
@@ -115,14 +113,17 @@
             },
             "clicks": {
               "type": "boolean"
+            },
+            "hideIdle": {
+              "default": false,
+              "type": "boolean"
             }
           },
           "required": [
             "smooth",
             "size",
             "clicks"
-          ],
-          "additionalProperties": false
+          ]
         },
         "background": {
           "oneOf": [
@@ -152,8 +153,7 @@
                 "from",
                 "to",
                 "angle"
-              ],
-              "additionalProperties": false
+              ]
             },
             {
               "type": "object",
@@ -170,8 +170,7 @@
               "required": [
                 "kind",
                 "color"
-              ],
-              "additionalProperties": false
+              ]
             },
             {
               "type": "object",
@@ -189,8 +188,7 @@
               "required": [
                 "kind",
                 "amount"
-              ],
-              "additionalProperties": false
+              ]
             }
           ]
         }
@@ -203,8 +201,7 @@
         "camera",
         "cursor",
         "background"
-      ],
-      "additionalProperties": false
+      ]
     },
     "export": {
       "type": "object",
@@ -244,8 +241,7 @@
         "fps",
         "quality",
         "preferAv1"
-      ],
-      "additionalProperties": false
+      ]
     }
   },
   "required": [
