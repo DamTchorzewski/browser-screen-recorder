@@ -66,6 +66,14 @@ retiming, [ADR 0006](adr/0006-cut-as-segments-of-source-time.md)).
 3. The preview plays the source video and, on every frame, jumps over cuts, sets the segment's speed and passes the
    zoom (`zoomAt`) to the compositor. The export maps each output frame to its source time and retimes the sound.
 
+## Auto-zoom and the cursor
+
+1. Auto-zoom decodes the screen track at 720 p and 10 fps in `analysis.worker.ts` and runs the `CursorTracker`
+   (`engine/analysis`) on every frame; `buildTrack` keeps the positions and clicks as `Project.cursor`, once.
+2. `suggestZooms` groups the clicks into zooms; they join the edit as one undo step (ADR 0007).
+3. With a track, `CursorFrames` gives the compositor the smoothed cursor, the box to paint the recorded one out
+   of and the click ring for every frame, in the preview and the export alike; the style's `cursor` switches them.
+
 ## Rules
 
 - **One render function** draws a frame from (project state, time). The preview and the export call the same
