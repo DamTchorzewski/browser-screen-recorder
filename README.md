@@ -25,13 +25,13 @@ and every export stay on your machine: there is no account and no server.
 
 ## Tech stack
 
-|         |                                                                           |
-| ------- | ------------------------------------------------------------------------- |
-| Stack   | Vue 3.5, TypeScript 6 (strict), Vite 8, Pinia, Vue Router                 |
-| UI      | Tailwind CSS 4, shadcn-vue (reka-ui), Archivo (self-hosted), Lucide icons |
-| Data    | Origin Private File System (media), IndexedDB through Dexie (metadata)    |
-| Tests   | Vitest, Playwright with fake media devices, axe-core (WCAG 2.2 AA)        |
-| Hosting | Firebase Hosting (static), GitHub Actions                                 |
+|         |                                                                                        |
+| ------- | -------------------------------------------------------------------------------------- |
+| Stack   | Vue 3.5, TypeScript 6 (strict), Vite 8, Pinia, Vue Router                              |
+| UI      | Tailwind CSS 4, shadcn-vue (reka-ui), Geist and Geist Mono (self-hosted), Lucide icons |
+| Data    | Origin Private File System (media), IndexedDB through Dexie (metadata)                 |
+| Tests   | Vitest, Playwright with fake media devices, axe-core (WCAG 2.2 AA)                     |
+| Hosting | Firebase Hosting (static), GitHub Actions                                              |
 
 Code, comments, commits and `docs/` are in English.
 

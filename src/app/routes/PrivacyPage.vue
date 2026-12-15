@@ -1,6 +1,6 @@
 <template>
-  <article class="mx-auto flex max-w-[68ch] flex-col gap-6">
-    <h1 class="font-expanded text-3xl md:text-4xl">Privacy</h1>
+  <article class="mx-auto flex max-w-[68ch] flex-col gap-6 pt-4">
+    <h1 class="text-3xl md:text-4xl">Privacy</h1>
     <p class="text-lg">
       FrameCraft runs entirely in your browser. There is no account, no server of ours and nothing
       to upload to.

@@ -17,12 +17,12 @@ const labels: Record<ThemePreference, string> = {
 </script>
 
 <template>
-  <fieldset class="flex items-center gap-0.5 rounded-md border border-border p-0.5">
+  <fieldset class="flex items-center gap-0.5 rounded-md bg-muted p-0.5">
     <legend class="sr-only">Theme</legend>
     <label
       v-for="option in THEMES"
       :key="option"
-      class="relative grid size-8 cursor-pointer place-items-center rounded-sm text-muted-foreground has-checked:bg-secondary has-checked:text-foreground has-focus-visible:outline-2 has-focus-visible:outline-ring"
+      class="relative grid size-7 cursor-pointer place-items-center rounded-sm text-muted-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-xs has-focus-visible:outline-2 has-focus-visible:outline-ring"
       :title="labels[option]"
     >
       <input
