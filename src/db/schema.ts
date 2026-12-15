@@ -3,6 +3,7 @@ import type { ProjectStyle } from "@/engine/compositor/style";
 import type { CursorTrack } from "@/engine/analysis/track";
 import type { Edit } from "@/engine/timeline/edit";
 import type { TrackKind } from "@/engine/storage/media-store";
+import type { Preset } from "@/features/presets/schema";
 
 /** What was recorded for one track. The media itself is in OPFS (engine/storage). */
 export interface TrackInfo {
@@ -49,10 +50,18 @@ export interface Asset {
   createdAt: number;
 }
 
+/** A preset the user saved or imported (the built-in gallery is in the code). */
+export interface StoredPreset {
+  id: string;
+  createdAt: number;
+  preset: Preset;
+}
+
 /** The IndexedDB database. Bump the version and add an upgrade when a field changes meaning. */
 export class FrameCraftDb extends Dexie {
   projects!: EntityTable<Project, "id">;
   assets!: EntityTable<Asset, "id">;
+  presets!: EntityTable<StoredPreset, "id">;
 
   constructor(name = "framecraft") {
     super(name);
@@ -63,6 +72,12 @@ export class FrameCraftDb extends Dexie {
     this.version(2).stores({
       projects: "id, updatedAt, status",
       assets: "id, kind, createdAt",
+    });
+    // v3 (M6): the user's presets.
+    this.version(3).stores({
+      projects: "id, updatedAt, status",
+      assets: "id, kind, createdAt",
+      presets: "id, createdAt",
     });
   }
 }
