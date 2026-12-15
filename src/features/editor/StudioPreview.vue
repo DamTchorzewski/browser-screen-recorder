@@ -9,6 +9,7 @@ import type { ProjectStyle } from "@/engine/compositor/style";
 import { CursorFrames } from "@/engine/analysis/cursor-frame";
 import { cursorSprite } from "@/engine/analysis/cursor-sprite";
 import { zoomAt, zoomView, type Zoom } from "@/engine/timeline/edit";
+import { blurBoxAt, blursAt, clampBox, type Blur, type BlurBox } from "@/engine/timeline/blur";
 import { mediaStore } from "@/features/projects/services";
 import type { Playback } from "./usePlayback";
 
@@ -23,11 +24,71 @@ const props = defineProps<{
   playback: Playback;
   /** A zoom being aimed: the stage shows the whole frame and the zoom's view as a frame to drag. */
   aim?: Zoom | null;
+  /** A blur region being placed: the stage shows the whole frame and the region as a box to drag. */
+  blur?: Blur | null;
 }>();
 const emit = defineEmits<{
   /** The new focus of the aimed zoom, as fractions of the frame; `done` at the end of a drag. */
   aim: [x: number, y: number, done: boolean];
+  /** The new box of the selected blur region at the playhead (fractions of the recording). */
+  blurBox: [box: BlurBox, done: boolean];
 }>();
+
+/** Where the recording sits on the stage, in fractions of the canvas: maps blur boxes onto it. */
+const win = ref({ x: 0, y: 0, width: 1, height: 1 });
+const blurBox = computed(() => (props.blur ? blurBoxAt(props.blur, time.value) : null));
+let placing: { mode: "move" | "size"; x: number; y: number; box: BlurBox } | null = null;
+function stageSize(event: PointerEvent): DOMRect | undefined {
+  return (
+    stage.value?.getBoundingClientRect() ??
+    (event.currentTarget as HTMLElement).getBoundingClientRect()
+  );
+}
+function onBlurDown(event: PointerEvent, mode: "move" | "size"): void {
+  if (!blurBox.value) return;
+  event.stopPropagation();
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  placing = { mode, x: event.clientX, y: event.clientY, box: { ...blurBox.value } };
+}
+function onBlurMove(event: PointerEvent): void {
+  const rect = stageSize(event);
+  if (!placing || !rect) return;
+  // Pointer travel in fractions of the recording.
+  const dx = (event.clientX - placing.x) / (rect.width * win.value.width);
+  const dy = (event.clientY - placing.y) / (rect.height * win.value.height);
+  const b = placing.box;
+  const next =
+    placing.mode === "move"
+      ? { ...b, x: b.x + dx, y: b.y + dy }
+      : { ...b, width: b.width + dx, height: b.height + dy };
+  emit("blurBox", clampBox(next), false);
+}
+function onBlurUp(): void {
+  if (!placing || !blurBox.value) return;
+  placing = null;
+  emit("blurBox", blurBox.value, true);
+}
+/** Arrow keys move the box by 1 % of the frame (5 % with Shift); on the corner they resize it. */
+function onBlurKey(event: KeyboardEvent, mode: "move" | "size"): void {
+  const b = blurBox.value;
+  if (!b) return;
+  const step = event.shiftKey ? 0.05 : 0.01;
+  const moves: Record<string, [number, number]> = {
+    ArrowLeft: [-step, 0],
+    ArrowRight: [step, 0],
+    ArrowUp: [0, -step],
+    ArrowDown: [0, step],
+  };
+  const move = moves[event.key];
+  if (!move) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const next =
+    mode === "move"
+      ? { ...b, x: b.x + move[0], y: b.y + move[1] }
+      : { ...b, width: b.width + move[0], height: b.height + move[1] };
+  emit("blurBox", clampBox(next), true);
+}
 
 const cursorFrames = computed(
   () => new CursorFrames((screenTrack.value?.width ?? 16) / (screenTrack.value?.height ?? 9)),
@@ -150,16 +211,23 @@ function track(video: HTMLVideoElement | null, fallback: Size | undefined): Trac
 function draw(): void {
   const c = compositor.value;
   if (!c) return;
-  c.render({
+  const edit = props.playback.edit.value;
+  const unzoomed = !!props.aim || !!props.blur;
+  const layout = c.render({
     style: props.styleValue,
     screen: track(screen.value, screenTrack.value),
     camera: cameraUrl.value ? track(camera.value, cameraTrack.value) : null,
     cursor: cursorFrames.value.at(props.project.cursor, props.styleValue.cursor, time.value),
-    zoom:
-      props.playback.edit.value && !props.aim
-        ? zoomAt(props.playback.edit.value, time.value)
-        : undefined,
+    zoom: edit && !unzoomed ? zoomAt(edit, time.value) : undefined,
+    blurs: edit ? blursAt(edit, time.value) : undefined,
   });
+  const cw = canvas.value?.width ?? 1;
+  const ch = canvas.value?.height ?? 1;
+  const w = layout.window;
+  const next = { x: w.x / cw, y: w.y / ch, width: w.width / cw, height: w.height / ch };
+  const old = win.value;
+  if (Math.abs(old.x - next.x) + Math.abs(old.y - next.y) + Math.abs(old.width - next.width) > 1e-4)
+    win.value = next;
   frames.value += 1;
 }
 
@@ -212,7 +280,7 @@ useResizeObserver(stage, fitCanvas);
 watch(ratio, fitCanvas);
 watch(() => props.styleValue, requestDraw, { deep: true });
 // A changed cut or zoom, or a seek while paused, shows at once.
-watch([props.playback.edit, time, () => props.aim], () => {
+watch([props.playback.edit, time, () => props.aim, () => props.blur], () => {
   if (!playing.value) requestDraw();
 });
 watch(
@@ -315,6 +383,44 @@ function onTime(): void {
               >{{ aim.scale }}×</span
             >
           </button>
+          <div
+            v-if="blur && blurBox && !missing && !failure"
+            class="absolute"
+            :style="{
+              left: `${(win.x + blurBox.x * win.width) * 100}%`,
+              top: `${(win.y + blurBox.y * win.height) * 100}%`,
+              width: `${blurBox.width * win.width * 100}%`,
+              height: `${blurBox.height * win.height * 100}%`,
+            }"
+          >
+            <button
+              type="button"
+              class="absolute inset-0 cursor-move touch-none rounded-sm border-2 border-dashed border-white shadow-[0_0_0_1px_#16131d] outline-none focus-visible:ring-4 focus-visible:ring-ring"
+              aria-label="Blur region. Drag or use the arrow keys to move it."
+              data-testid="blur-box"
+              @pointerdown="onBlurDown($event, 'move')"
+              @pointermove="onBlurMove"
+              @pointerup="onBlurUp"
+              @pointercancel="onBlurUp"
+              @keydown="onBlurKey($event, 'move')"
+            />
+            <button
+              type="button"
+              class="absolute -right-3 -bottom-3 grid size-6 cursor-nwse-resize touch-none place-items-center rounded-sm outline-none focus-visible:ring-4 focus-visible:ring-ring"
+              aria-label="Resize the blur region. Drag or use the arrow keys."
+              data-testid="blur-resize"
+              @pointerdown="onBlurDown($event, 'size')"
+              @pointermove="onBlurMove"
+              @pointerup="onBlurUp"
+              @pointercancel="onBlurUp"
+              @keydown="onBlurKey($event, 'size')"
+            >
+              <span
+                class="size-3 rounded-sm border-2 border-[#16131d] bg-white"
+                aria-hidden="true"
+              />
+            </button>
+          </div>
         </StageFrame>
       </div>
       <!-- Hidden decoders: they feed the compositor and play the sound. -->

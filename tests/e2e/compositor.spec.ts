@@ -112,7 +112,7 @@ test.describe("studio look", () => {
     await recordClip(page, { seconds: 1, camera: false });
     await expect(page.getByRole("switch", { name: "Show the camera" })).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Blur" }).click();
+    await page.getByRole("button", { name: "Blur", exact: true }).click();
     await expect(page.getByRole("slider", { name: "Blur" })).toBeVisible();
     await settled(page);
 

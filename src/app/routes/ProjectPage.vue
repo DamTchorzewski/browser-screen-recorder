@@ -15,6 +15,8 @@ import { usePlayback } from "@/features/editor/usePlayback";
 import { updateZoom } from "@/engine/timeline/edit";
 import { useProjectEdit } from "@/features/editor/useProjectEdit";
 import { useAutoZoom } from "@/features/editor/useAutoZoom";
+import { useSmartBlur } from "@/features/editor/useSmartBlur";
+import { addBlur, moveBlur, type BlurBox } from "@/engine/timeline/blur";
 import ExportDialog from "@/features/export/ExportDialog.vue";
 import { useProjectStyle } from "@/features/editor/useProjectStyle";
 import { projects } from "@/features/projects/services";
@@ -40,6 +42,30 @@ function aim(x: number, y: number, done: boolean): void {
   if (!e || !z) return;
   history.apply(updateZoom(e, z.id, { x, y }, playback.duration.value), `aim-${z.id}`);
   if (done) history.endGroup();
+}
+const selectedBlur = computed(() =>
+  selection.value?.kind === "blur"
+    ? (history.edit.value?.blurs.find((b) => b.id === selection.value?.id) ?? null)
+    : null,
+);
+function placeBlur(box: BlurBox, done: boolean): void {
+  const e = history.edit.value;
+  const b = selectedBlur.value;
+  if (!e || !b) return;
+  history.apply(moveBlur(e, b.id, playback.time.value, box), `place-${b.id}`);
+  if (done) history.endGroup();
+}
+const smartBlur = useSmartBlur(project, history, playback);
+function addBlurAtPlayhead(): void {
+  const e = history.edit.value;
+  if (!e) return;
+  const added = addBlur(e, playback.time.value, playback.duration.value);
+  if (history.apply(added.edit)) selection.value = { kind: "blur", id: added.id };
+}
+async function hideText(): Promise<void> {
+  const ids = await smartBlur.hideText(playback.screen.value);
+  const first = ids[0];
+  if (first) selection.value = { kind: "blur", id: first };
 }
 const { style, backgroundImage, addBackground, uploadError } = useProjectStyle(project);
 const autoZoom = useAutoZoom(project, style, history);
@@ -104,7 +130,11 @@ const size = computed(() => (project.value ? formatBytes(project.value.sizeBytes
           :current="project"
           :recordings="recordings ?? []"
           :assets="assets ?? []"
+          :can-hide-text="smartBlur.canHideText"
+          :blur-busy="smartBlur.running.value"
           @upload="addBackground"
+          @add-blur="addBlurAtPlayhead"
+          @hide-text="hideText"
         />
       </aside>
 
@@ -149,7 +179,9 @@ const size = computed(() => (project.value ? formatBytes(project.value.sizeBytes
           :background-image="backgroundImage"
           :playback="playback"
           :aim="aimed"
+          :blur="selectedBlur"
           @aim="aim"
+          @blur-box="placeBlur"
         />
         <TimelinePanel
           v-model:selection="selection"
@@ -157,6 +189,7 @@ const size = computed(() => (project.value ? formatBytes(project.value.sizeBytes
           :playback="playback"
           :history="history"
           :auto-zoom="autoZoom"
+          :smart-blur="smartBlur"
         />
       </div>
 

@@ -34,7 +34,7 @@ test.describe("recording", () => {
 
     const video = page.getByTestId("screen-video");
     await expect(page.getByTestId("preview")).toBeVisible();
-    await page.getByRole("button", { name: "Play" }).click();
+    await page.getByRole("button", { name: "Play", exact: true }).click();
     await expect
       .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 10_000 })
       .toBeGreaterThan(1);

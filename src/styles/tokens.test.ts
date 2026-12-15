@@ -44,7 +44,7 @@ const TEXT_PAIRS: [string, string][] = [
   ["secondary-foreground", "secondary"],
 ];
 const UI_PAIRS: [string, string][] = [
-  ...["input", "ring", "accent", "record", "primary", "track-audio"].flatMap((fg) =>
+  ...["input", "ring", "accent", "record", "primary", "track-audio", "track-blur"].flatMap((fg) =>
     ["background", "card"].map((bg) => [fg, bg] as [string, string]),
   ),
 ];
@@ -58,6 +58,9 @@ describe.each([":root", ".dark"] as const)("theme %s", (selector) => {
   });
   it.each(UI_PAIRS)("%s on %s reaches 3:1", (fg, bg) => {
     expect(contrast(t[fg] ?? "", t[bg] ?? "")).toBeGreaterThanOrEqual(3);
+  });
+  it("ink labels on blur regions reach 4.5:1", () => {
+    expect(contrast("#16131D", t["track-blur"] ?? "")).toBeGreaterThanOrEqual(4.5);
   });
 });
 
