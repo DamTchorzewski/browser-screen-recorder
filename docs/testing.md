@@ -7,7 +7,9 @@ How the tests are organised and run. When they run (pull request, `main`, tags) 
 
 Vitest with jsdom, next to the code (`src/lib/format.ts` → `src/lib/format.test.ts`). They cover the logic without a
 browser: formatting, the capability probe, the theme, the token contrast (WCAG ratios read from `main.css`), and
-from M1 on the timeline model, the compositor layout math, the analysis algorithms and the schemas. IndexedDB is
+from M1 on the timeline model, the compositor layout math, the analysis algorithms and the schemas. The cursor
+tracker is measured on seeded synthetic desktops (`src/engine/analysis/testing/synthetic.ts`, ADR 0007): the test
+prints accuracy, ghosts, clicks found and milliseconds per frame for each. IndexedDB is
 provided by `fake-indexeddb` (`src/test-setup.ts`).
 
 ## End-to-end tests: `pnpm test:e2e`
@@ -26,6 +28,7 @@ Chromium runs with fake media devices (`--use-fake-device-for-media-stream`, `--
 | `record.spec.ts`         | records 5 s of the fake screen, camera and microphone, reloads, plays it back, lists and deletes it (desktop only)                                                                      |
 | `compositor.spec.ts`     | the inspector restyles the preview (pixels read back from the canvas), 9:16, the camera, blur and image backgrounds; the style survives a reload                                        |
 | `timeline.spec.ts`       | split, cut, undo and redo, 2× speed and a zoom aimed with the keyboard; axe in both themes; the exported MP4 is as long as the cut; the edit survives a reload                          |
+| `auto-zoom.spec.ts`      | a canvas desktop with a real arrow is recorded, Auto-zoom finds its two clicks and adds two zooms in one undo step; axe                                                                 |
 | `export.spec.ts`         | MP4 and WebM exports demuxed in Node with Mediabunny (size, frame count, duration, audio), played in the browser with the styled frame read back; a looping GIF; cancelling a 4K export |
 | `theme.spec.ts`          | the theme switch applies at once and survives a reload                                                                                                                                  |
 
