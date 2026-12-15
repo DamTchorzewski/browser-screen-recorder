@@ -41,6 +41,10 @@ const settings = useExportSettings();
 
 const { state, progress, result, error, startedAt, start, cancel, reset } = useExport();
 const av1Supported = ref(false);
+/** Export encodes with WebCodecs; a browser without it gets the reason instead of a failing run. */
+const hasWebCodecs =
+  typeof (globalThis as { VideoEncoder?: unknown }).VideoEncoder === "function" &&
+  typeof (globalThis as { VideoDecoder?: unknown }).VideoDecoder === "function";
 onMounted(async () => {
   av1Supported.value = await canEncodeVideo("av1", { width: 1920, height: 1080 }).catch(
     () => false,
@@ -240,8 +244,15 @@ function onOpenChange(value: boolean): void {
         {{ error }}
       </p>
 
+      <p v-if="!hasWebCodecs" role="alert" class="text-sm text-destructive">
+        This browser cannot encode video (no WebCodecs). Your recording is safe here: open the
+        project in a current Chrome, Edge, Firefox or Safari to export it.
+      </p>
+
       <DialogFooter>
-        <Button v-if="state === 'idle'" type="submit" form="export-form">Export</Button>
+        <Button v-if="state === 'idle'" type="submit" form="export-form" :disabled="!hasWebCodecs"
+          >Export</Button
+        >
         <Button v-else-if="state === 'running'" variant="outline" @click="cancel">Cancel</Button>
         <template v-else>
           <Button variant="outline" @click="reset">Change settings</Button>

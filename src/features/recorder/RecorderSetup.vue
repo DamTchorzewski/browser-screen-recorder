@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { browserEnv, probeCapabilities } from "@/lib/capabilities";
 import { useRecorderStore } from "@/stores/recorder";
 import { listDevices } from "./capture";
 
@@ -19,6 +20,10 @@ const { options, useCountdown, busy } = storeToRefs(recorder);
 const cameras = ref<MediaDeviceInfo[]>([]);
 const microphones = ref<MediaDeviceInfo[]>([]);
 const DEFAULT = "default-device";
+/** Firefox and Safari share no sound with the screen: the switch is off and says why. */
+const screenAudio =
+  probeCapabilities(browserEnv()).find((c) => c.id === "screen-audio")?.available ?? false;
+if (!screenAudio) options.value.systemAudio = false;
 
 onMounted(async () => {
   try {
@@ -47,8 +52,21 @@ const deviceLabel = (d: MediaDeviceInfo, i: number, kind: string) => d.label || 
         <Volume2 class="size-5 shrink-0" aria-hidden="true" />
         Sound from the screen
       </Label>
-      <Switch id="opt-system-audio" v-model="options.systemAudio" />
+      <Switch
+        id="opt-system-audio"
+        v-model="options.systemAudio"
+        :disabled="!screenAudio"
+        :aria-describedby="screenAudio ? undefined : 'opt-system-audio-note'"
+      />
     </div>
+    <p
+      v-if="!screenAudio"
+      id="opt-system-audio-note"
+      class="-mt-1 px-1 text-sm text-muted-foreground"
+    >
+      This browser shares no sound with the screen; record it with the microphone, or use Chrome or
+      Edge.
+    </p>
 
     <div class="flex flex-col gap-2 px-1 py-2">
       <div class="flex items-center justify-between gap-3">
