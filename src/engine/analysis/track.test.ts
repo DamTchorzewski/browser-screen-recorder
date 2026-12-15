@@ -132,6 +132,7 @@ describe("auto-zoom suggestions", () => {
     const edit = {
       segments: [{ id: "a", start: 0, end: 20, speed: 1 }],
       zooms: [{ id: "mine", start: 0.5, end: 2, scale: 3, x: 0.5, y: 0.5 }],
+      blurs: [],
     };
     const next = withSuggestedZooms(
       edit,

@@ -3,6 +3,7 @@ import { FRAGMENT_SHADER, VERTEX_SHADER } from "./shaders";
 import type { ProjectStyle } from "./style";
 import type { CursorSprite } from "../analysis/cursor-sprite";
 import { zoomView, type ZoomState } from "../timeline/edit";
+import { MAX_BLURS, type BlurState } from "../timeline/blur";
 
 /** Anything WebGL can upload as a texture: a playing video, a decoded VideoFrame, an ImageBitmap. */
 export type FrameSource = TexImageSource;
@@ -37,6 +38,8 @@ export interface FrameInput {
   zoom?: ZoomState;
   /** The cursor at this moment; the recording is drawn as it is when missing. */
   cursor?: CursorInput;
+  /** Smart Blur regions at this moment (fractions of the recording's frame). */
+  blurs?: BlurState[];
 }
 
 export class CompositorError extends Error {}
@@ -64,6 +67,9 @@ const UNIFORMS = [
   "u_cursor",
   "u_cursorRect",
   "u_click",
+  "u_blurCount",
+  "u_blurBox",
+  "u_blurMode",
   "u_camera",
   "u_hasCamera",
   "u_cam",
@@ -310,6 +316,7 @@ export class Compositor {
     }
 
     this.setCursorUniforms(input, layout);
+    this.setBlurUniforms(input.blurs ?? []);
 
     const cam = layout.camera;
     if (cam && input.camera) {
@@ -334,6 +341,25 @@ export class Compositor {
     gl.bindTexture(gl.TEXTURE_2D, this.textures.cursor);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return layout;
+  }
+
+  private readonly blurBoxes = new Float32Array(MAX_BLURS * 4);
+  private readonly blurModes = new Float32Array(MAX_BLURS * 2);
+
+  private setBlurUniforms(blurs: BlurState[]): void {
+    const gl = this.gl;
+    const count = Math.min(MAX_BLURS, blurs.length);
+    for (let i = 0; i < count; i++) {
+      const b = blurs[i];
+      if (!b) continue;
+      this.blurBoxes.set([b.x, b.y, b.width, b.height], i * 4);
+      // Pixelate: cells of 0.6 % to 3 % of the height; blur: a reach of 1.2 % to 5 %.
+      const size = b.mode === "pixelate" ? 0.006 + 0.024 * b.strength : 0.012 + 0.038 * b.strength;
+      this.blurModes.set([b.mode === "pixelate" ? 1 : 0, size], i * 2);
+    }
+    gl.uniform1i(this.uniforms.u_blurCount, count);
+    gl.uniform4fv(this.uniforms.u_blurBox, this.blurBoxes);
+    gl.uniform2fv(this.uniforms.u_blurMode, this.blurModes);
   }
 
   private setCursorUniforms(input: FrameInput, layout: FrameLayout): void {
