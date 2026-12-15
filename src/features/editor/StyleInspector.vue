@@ -100,15 +100,14 @@ function setBackground(background: Background): void {
   style.value = { ...style.value, background };
 }
 
-const gradientName = computed(() => {
+const gradientCss = computed(() => {
   const bg = style.value.background;
-  if (bg.kind !== "gradient") return undefined;
-  return GRADIENTS.find((g) => g.from === bg.from && g.to === bg.to && g.angle === bg.angle)?.name;
+  return bg.kind === "gradient" ? `linear-gradient(90deg, ${bg.from}, ${bg.to})` : "none";
 });
 
-function pickGradient(name: unknown): void {
-  const g = GRADIENTS.find((x) => x.name === name);
-  if (g) setBackground({ kind: "gradient", from: g.from, to: g.to, angle: g.angle });
+function patchGradient(value: Partial<{ from: string; to: string; angle: number }>): void {
+  const bg = style.value.background;
+  if (bg.kind === "gradient") setBackground({ ...bg, ...value });
 }
 
 function patch<K extends keyof ProjectStyle>(key: K, value: ProjectStyle[K]): void {
@@ -138,7 +137,7 @@ function onFile(event: Event): void {
   <div class="flex flex-col divide-y divide-border">
     <!-- Frame shape -->
     <section class="flex flex-col gap-3 pb-5" aria-labelledby="insp-frame">
-      <h2 id="insp-frame" class="text-base">Frame</h2>
+      <h2 id="insp-frame" class="text-sm font-semibold">Frame</h2>
       <ToggleGroup
         type="single"
         :model-value="style.aspect"
@@ -155,7 +154,7 @@ function onFile(event: Event): void {
         >
           <span class="grid h-5 place-items-center" aria-hidden="true">
             <span
-              class="block rounded-[2px] border-[1.5px] border-current"
+              class="block rounded-[3px] border-[1.5px] border-current"
               :style="{ width: `${GLYPH[a][0]}px`, height: `${GLYPH[a][1]}px` }"
             />
           </span>
@@ -167,7 +166,7 @@ function onFile(event: Event): void {
 
     <!-- Background -->
     <section class="flex flex-col gap-3 py-5" aria-labelledby="insp-bg">
-      <h2 id="insp-bg" class="text-base">Background</h2>
+      <h2 id="insp-bg" class="text-sm font-semibold">Background</h2>
       <ToggleGroup
         type="single"
         :model-value="kind"
@@ -179,24 +178,49 @@ function onFile(event: Event): void {
         </ToggleGroupItem>
       </ToggleGroup>
 
-      <ToggleGroup
-        v-if="style.background.kind === 'gradient'"
-        type="single"
-        :model-value="gradientName"
-        aria-label="Gradient"
-        class="grid grid-cols-4 gap-2 bg-transparent p-0"
-        @update:model-value="pickGradient"
-      >
-        <ToggleGroupItem
-          v-for="g in GRADIENTS"
-          :key="g.name"
-          :value="g.name"
-          :aria-label="g.name"
-          :title="g.name"
-          class="aspect-[4/3] min-h-0 rounded-[3px] p-0 ring-offset-2 ring-offset-card data-[state=on]:ring-2 data-[state=on]:ring-foreground"
-          :style="{ background: `linear-gradient(${g.angle}deg, ${g.from}, ${g.to})` }"
-        />
-      </ToggleGroup>
+      <div v-if="style.background.kind === 'gradient'" class="flex flex-col gap-3">
+        <div class="flex items-center gap-3">
+          <input
+            id="insp-from"
+            type="color"
+            class="h-9 w-12 cursor-pointer rounded-md border border-input bg-transparent p-1"
+            :value="style.background.from"
+            aria-label="Gradient start colour"
+            @input="(e) => patchGradient({ from: (e.target as HTMLInputElement).value })"
+          />
+          <span
+            class="h-2 flex-1 rounded-full"
+            :style="{ background: gradientCss }"
+            aria-hidden="true"
+          />
+          <input
+            id="insp-to"
+            type="color"
+            class="h-9 w-12 cursor-pointer rounded-md border border-input bg-transparent p-1"
+            :value="style.background.to"
+            aria-label="Gradient end colour"
+            @input="(e) => patchGradient({ to: (e.target as HTMLInputElement).value })"
+          />
+        </div>
+        <div class="flex flex-col gap-2">
+          <div class="flex items-baseline justify-between">
+            <span class="text-sm" aria-hidden="true">Angle</span>
+            <span class="font-timecode text-sm text-muted-foreground"
+              >{{ style.background.angle }}°</span
+            >
+          </div>
+          <Slider
+            :model-value="[style.background.angle]"
+            :min="0"
+            :max="360"
+            :step="5"
+            thumb-label="Gradient angle"
+            :value-text="`${style.background.angle} degrees`"
+            @update:model-value="(v) => patchGradient({ angle: first(v, 135) })"
+          />
+        </div>
+        <p class="text-xs text-muted-foreground">More backdrops are in the library on the left.</p>
+      </div>
 
       <div v-else-if="style.background.kind === 'solid'" class="flex items-center gap-3">
         <input
@@ -223,14 +247,14 @@ function onFile(event: Event): void {
             :aria-checked="style.background.assetId === a.id"
             :aria-label="a.name"
             :title="a.name"
-            class="aspect-[4/3] overflow-hidden rounded-[3px] ring-offset-2 ring-offset-card aria-checked:ring-2 aria-checked:ring-foreground"
+            class="aspect-[4/3] overflow-hidden rounded-md ring-offset-2 ring-offset-card aria-checked:ring-2 aria-checked:ring-foreground"
             @click="setBackground({ kind: 'image', assetId: a.id })"
           >
             <AssetThumb :asset="a" />
           </button>
           <button
             type="button"
-            class="grid aspect-[4/3] place-items-center rounded-[3px] border border-dashed border-input text-muted-foreground hover:text-foreground"
+            class="grid aspect-[4/3] place-items-center rounded-md border border-dashed border-input text-muted-foreground hover:text-foreground"
             aria-label="Add an image"
             title="Add an image"
             @click="fileInput?.click()"
@@ -272,7 +296,7 @@ function onFile(event: Event): void {
 
     <!-- Window -->
     <section class="flex flex-col gap-4 py-5" aria-labelledby="insp-window">
-      <h2 id="insp-window" class="text-base">Window</h2>
+      <h2 id="insp-window" class="text-sm font-semibold">Window</h2>
       <div
         v-for="row in [
           { key: 'padding', label: 'Padding', max: 300, value: style.padding },
@@ -326,7 +350,7 @@ function onFile(event: Event): void {
     <!-- Camera -->
     <section v-if="hasCamera" class="flex flex-col gap-4 pt-5" aria-labelledby="insp-camera">
       <div class="flex items-center justify-between gap-3">
-        <h2 id="insp-camera" class="text-base">Camera</h2>
+        <h2 id="insp-camera" class="text-sm font-semibold">Camera</h2>
         <Switch
           :model-value="style.camera.visible"
           aria-label="Show the camera"
@@ -340,7 +364,7 @@ function onFile(event: Event): void {
             type="single"
             :model-value="style.camera.position"
             aria-label="Camera position"
-            class="grid aspect-video w-28 shrink-0 grid-cols-2 gap-1 rounded-[3px] border border-input bg-transparent p-1.5"
+            class="grid aspect-video w-28 shrink-0 grid-cols-2 gap-1 rounded-md border border-input bg-transparent p-1.5"
             @update:model-value="(v) => v && patchCamera({ position: v as CameraPosition })"
           >
             <ToggleGroupItem

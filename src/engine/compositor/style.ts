@@ -56,16 +56,18 @@ export const styleSchema = z.object({
 });
 export type ProjectStyle = z.infer<typeof styleSchema>;
 
-/** Built-in gradients, named after the light they evoke. The first is the default of a new project. */
+/**
+ * Built-in backdrops, drawn from the Studio Ember hues (DESIGN.md). The first is the default of a new project.
+ */
 export const GRADIENTS = [
-  { name: "Safelight", from: "#f6b24a", to: "#b1365b", angle: 135 },
-  { name: "Darkroom", from: "#1b2a44", to: "#05070c", angle: 160 },
-  { name: "Cyanotype", from: "#2c6ea8", to: "#0b2140", angle: 135 },
-  { name: "Fixer", from: "#3fb68b", to: "#0f4c5c", angle: 120 },
-  { name: "Contact sheet", from: "#eef1f4", to: "#b7c2cc", angle: 180 },
-  { name: "Tungsten", from: "#ffcf8a", to: "#e2604a", angle: 45 },
-  { name: "Magenta filter", from: "#d65db1", to: "#4b2a8a", angle: 150 },
-  { name: "Leader", from: "#2a2a2a", to: "#0a0a0a", angle: 180 },
+  { name: "Ember", from: "#ff7a59", to: "#9b6bff", angle: 135 },
+  { name: "Afterglow", from: "#ffb547", to: "#ff5e7a", angle: 135 },
+  { name: "Coral dusk", from: "#ff5e7a", to: "#2a1b3d", angle: 160 },
+  { name: "Violet hour", from: "#9b6bff", to: "#1d1b25", angle: 150 },
+  { name: "Lagoon", from: "#5ec8ff", to: "#6d3fe0", angle: 135 },
+  { name: "Moss", from: "#3dd68c", to: "#0f4c5c", angle: 120 },
+  { name: "Mist", from: "#f0eef4", to: "#c9c3d6", angle: 180 },
+  { name: "Graphite", from: "#2a2734", to: "#0d0c11", angle: 180 },
 ] as const;
 
 export function defaultStyle(): ProjectStyle {

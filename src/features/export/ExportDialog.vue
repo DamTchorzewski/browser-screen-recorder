@@ -120,11 +120,14 @@ function onOpenChange(value: boolean): void {
 <template>
   <Dialog :open="open" @update:open="onOpenChange">
     <DialogTrigger as-child>
-      <Button><Download aria-hidden="true" />Export</Button>
+      <Button
+        class="bg-ember font-semibold text-[#16131d] shadow-[0_8px_24px_-10px_#ff5e7a] hover:brightness-110"
+        ><Download aria-hidden="true" />Export</Button
+      >
     </DialogTrigger>
     <DialogContent class="sm:max-w-md">
       <DialogHeader>
-        <DialogTitle class="font-expanded">Export</DialogTitle>
+        <DialogTitle class="">Export</DialogTitle>
         <DialogDescription>
           Rendered and encoded in this browser; nothing is uploaded.
         </DialogDescription>
@@ -228,7 +231,7 @@ function onOpenChange(value: boolean): void {
 
       <div v-else-if="state === 'done' && result" class="flex flex-col gap-2" role="status">
         <p class="flex items-center gap-2 font-semibold">
-          <Play class="size-4 text-accent-text" aria-hidden="true" />{{ result.name }}
+          <Play class="size-4 text-link" aria-hidden="true" />{{ result.name }}
         </p>
         <p class="font-timecode text-sm text-muted-foreground" data-testid="export-result">
           {{ result.width }} × {{ result.height }} / {{ result.frames }} frames /

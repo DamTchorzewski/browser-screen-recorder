@@ -115,7 +115,7 @@ test.describe("export", () => {
     expect(m.audioCodec).not.toBeNull();
     const played = await playsInBrowser(page, mp4.path, "video/mp4");
     expect(Math.abs(played.duration - projectSeconds)).toBeLessThan(0.2);
-    // The default background (the warm end of the Safelight gradient) is in the corner: the look was rendered.
+    // The default background (the coral end of the Ember gradient) is in the corner: the look was rendered.
     expect(played.corner[0]).toBeGreaterThan(190);
     expect(played.corner[2]).toBeLessThan(130);
 

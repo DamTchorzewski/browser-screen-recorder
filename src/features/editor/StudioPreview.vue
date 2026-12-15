@@ -1,15 +1,13 @@
 <script setup lang="ts">
-import { Pause, Play } from "@lucide/vue";
 import { useResizeObserver } from "@vueuse/core";
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import StageFrame from "@/components/StageFrame.vue";
-import { Button } from "@/components/ui/button";
 import type { Project } from "@/db/schema";
 import { Compositor, type TrackFrame } from "@/engine/compositor/compositor";
 import { outputSize, type Size } from "@/engine/compositor/layout";
 import type { ProjectStyle } from "@/engine/compositor/style";
 import { mediaStore } from "@/features/projects/services";
-import { formatTimecode } from "@/lib/format";
+import type { Playback } from "./usePlayback";
 
 /**
  * The editor preview: the recording played through the WebGL compositor with the project style, at the size of
@@ -19,6 +17,7 @@ const props = defineProps<{
   project: Project;
   styleValue: ProjectStyle;
   backgroundImage: { source: ImageBitmap; size: Size } | null;
+  playback: Playback;
 }>();
 
 const screenUrl = ref<string | null>(null);
@@ -30,13 +29,21 @@ const camera = ref<HTMLVideoElement | null>(null);
 const canvas = ref<HTMLCanvasElement | null>(null);
 const stage = ref<HTMLElement | null>(null);
 const compositor = shallowRef<Compositor | null>(null);
-const playing = ref(false);
-const time = ref(0);
 const frames = ref(0);
+const { playing, time, duration } = props.playback;
+watch(
+  screen,
+  (el) => {
+    props.playback.attach(el);
+  },
+  { immediate: true },
+);
+props.playback.setSeekListener(() => {
+  syncCamera(true);
+});
 
 const screenTrack = computed(() => props.project.tracks.find((t) => t.kind === "screen"));
 const cameraTrack = computed(() => props.project.tracks.find((t) => t.kind === "camera"));
-const duration = computed(() => props.project.durationMs / 1000);
 const output = computed(() =>
   outputSize(props.styleValue.aspect, {
     width: screenTrack.value?.width ?? 1920,
@@ -103,6 +110,8 @@ function loop(): void {
   if (!s || s.paused) return;
   syncCamera();
   draw();
+  // Smoother than timeupdate (4 per second) for the timeline's playhead.
+  time.value = Math.min(s.currentTime, duration.value || s.currentTime);
   if ("requestVideoFrameCallback" in s) s.requestVideoFrameCallback(loop);
   else requestAnimationFrame(loop);
 }
@@ -141,6 +150,8 @@ watch(
 watch(compositor, (c) => c?.setBackgroundImage(props.backgroundImage));
 
 onBeforeUnmount(() => {
+  props.playback.setSeekListener(null);
+  props.playback.attach(null);
   revoke();
   compositor.value?.dispose();
   compositor.value = null;
@@ -153,17 +164,6 @@ function syncCamera(force = false): void {
   if (!s || !c) return;
   const target = s.currentTime - (cameraTrack.value?.offsetMs ?? 0) / 1000;
   if (force || Math.abs(c.currentTime - target) > 0.15) c.currentTime = Math.max(0, target);
-}
-
-async function toggle(): Promise<void> {
-  const s = screen.value;
-  if (!s) return;
-  if (s.paused) {
-    if (time.value >= duration.value - 0.05) s.currentTime = 0;
-    await s.play();
-  } else {
-    s.pause();
-  }
 }
 
 function onPlay(): void {
@@ -182,21 +182,15 @@ function onTime(): void {
   if (!s) return;
   time.value = Math.min(s.currentTime, duration.value || s.currentTime);
 }
-function seek(event: Event): void {
-  const s = screen.value;
-  if (!s) return;
-  s.currentTime = Number((event.target as HTMLInputElement).value);
-  syncCamera(true);
-}
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <div class="px-2 md:px-3">
+  <div>
+    <div>
       <div
         ref="stage"
         class="mx-auto w-full"
-        :style="{ maxWidth: `min(100%, calc(68vh * ${ratio}))` }"
+        :style="{ maxWidth: `min(100%, calc(62vh * ${ratio}))` }"
       >
         <StageFrame :aspect="`${output.width} / ${output.height}`">
           <p
@@ -208,12 +202,12 @@ function seek(event: Event): void {
           <canvas
             v-show="!missing && !failure"
             ref="canvas"
-            class="block h-full w-full rounded-[2px]"
+            class="block h-full w-full"
             role="img"
             :aria-label="`Preview, ${output.width} × ${output.height}`"
             data-testid="preview"
             :data-frames="frames"
-            @click="toggle"
+            @click="playback.toggle()"
           />
         </StageFrame>
       </div>
@@ -248,33 +242,6 @@ function seek(event: Event): void {
         @loadeddata="requestDraw"
         @seeked="requestDraw"
       />
-    </div>
-    <div class="flex items-center gap-3">
-      <Button
-        variant="outline"
-        size="icon"
-        :aria-label="playing ? 'Pause' : 'Play'"
-        :disabled="!screenUrl"
-        @click="toggle"
-      >
-        <Pause v-if="playing" aria-hidden="true" />
-        <Play v-else aria-hidden="true" />
-      </Button>
-      <input
-        type="range"
-        class="h-6 flex-1 accent-[var(--primary)]"
-        min="0"
-        :max="duration"
-        step="0.01"
-        :value="time"
-        aria-label="Position"
-        :aria-valuetext="formatTimecode(time)"
-        :disabled="!screenUrl"
-        @input="seek"
-      />
-      <span class="font-timecode shrink-0 text-sm text-muted-foreground">
-        {{ formatTimecode(time) }} / {{ formatTimecode(duration) }}
-      </span>
     </div>
   </div>
 </template>
