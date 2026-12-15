@@ -41,7 +41,8 @@ exists in Chromium only.
 - [x] `docs/`: architecture, ADRs 0001-0009, configuration, deployment (keyless), privacy, status, testing
 - [x] community files and issue forms in `.github/`
 - [x] `pnpm audit --prod` clean; `gitleaks detect` over the whole history clean (2026-12-15)
-- [ ] release binaries with checksums (`release.yml`: zipped `dist/` + `SHA256SUMS.txt`), proven with `v1.0.0-rc.1`
+- [x] release binaries with checksums (`release.yml`: zipped `dist/` + `SHA256SUMS.txt`), proven with `v1.0.0-rc.1`
+      (pre-release published 2026-12-16, checksum verified)
 - [ ] `v1.0.0` released, the live demo deployed from `main` (waits for the owner's word, then automatic)
 - [ ] owner settings at the launch ([repository.md](repository.md)): labels, social preview, About, Discussions,
       Immutable releases, Private vulnerability reporting, CodeQL, visibility Public, profile README
