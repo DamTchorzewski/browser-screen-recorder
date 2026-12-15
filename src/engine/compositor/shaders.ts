@@ -1,6 +1,6 @@
 /**
  * The compositor draws a whole frame in one fragment pass: background, window shadow, the recording with
- * rounded corners, the camera bubble with its own shadow. Every shape is a signed distance field in output
+ * rounded corners and its blurred regions, the camera bubble with its own shadow. Every shape is a signed distance field in output
  * pixels, so edges are anti-aliased at any size and nothing needs a second render target.
  */
 
@@ -51,6 +51,13 @@ uniform sampler2D u_cursor;
 uniform vec4 u_cursorRect;
 uniform vec4 u_click;
 
+// Smart Blur: regions of the recording (boxes in screen texture coordinates) to blur or pixelate. Mode x: 0
+// blur, 1 pixelate; y: the size of the effect as a fraction of the recording's height.
+#define MAX_BLURS 8
+uniform int u_blurCount;
+uniform vec4 u_blurBox[MAX_BLURS];
+uniform vec2 u_blurMode[MAX_BLURS];
+
 uniform sampler2D u_camera;
 uniform bool u_hasCamera;
 uniform vec4 u_cam;
@@ -76,9 +83,35 @@ float hash(vec2 p) {
 vec3 srgbToLinear(vec3 c) { return pow(c, vec3(2.2)); }
 vec3 linearToSrgb(vec3 c) { return pow(c, vec3(1.0 / 2.2)); }
 
+// A redacted region: pixelated cells hold the average of their area (a mip level of the cell's size), the
+// blur is a ring of taps at a coarse mip level. Both are sized after the recording, so the preview and the
+// export look the same at every output size, and nothing of the text inside survives.
+vec3 redact(vec2 uv, int i) {
+  vec2 tex = vec2(textureSize(u_screen, 0));
+  float size = u_blurMode[i].y * tex.y;
+  if (u_blurMode[i].x > 0.5) {
+    vec2 cell = vec2(size) / tex;
+    vec2 centre = (floor(uv / cell) + 0.5) * cell;
+    return textureLod(u_screen, centre, log2(max(size, 1.0))).rgb;
+  }
+  float lod = log2(max(size * 0.5, 1.0));
+  vec2 r = vec2(size * 0.5) / tex;
+  vec3 sum = textureLod(u_screen, uv, lod).rgb;
+  for (int k = 0; k < 8; k++) {
+    float a = float(k) * 0.7853982;
+    sum += textureLod(u_screen, uv + vec2(cos(a), sin(a)) * r, lod).rgb;
+  }
+  return sum / 9.0;
+}
+
 // The recording at a texture coordinate; inside the hide box, a patch blended from the box's four edges, which
 // on flat UI is invisible and on text reads as a soft smudge under the drawn cursor.
 vec3 screenAt(vec2 uv) {
+  for (int i = 0; i < MAX_BLURS; i++) {
+    if (i >= u_blurCount) break;
+    vec4 b = u_blurBox[i];
+    if (all(greaterThanEqual(uv, b.xy)) && all(lessThanEqual(uv, b.xy + b.zw))) return redact(uv, i);
+  }
   if (u_hide && all(greaterThan(uv, u_hideBox.xy)) && all(lessThan(uv, u_hideBox.xy + u_hideBox.zw))) {
     vec2 a = u_hideBox.xy;
     vec2 b = u_hideBox.xy + u_hideBox.zw;

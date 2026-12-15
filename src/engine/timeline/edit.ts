@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { blurSchema, parseBlurs } from "./blur";
 
 /**
  * The cut of a project: which parts of the recording are kept, how fast each plays, and where the picture
@@ -44,7 +45,11 @@ export const zoomSchema = z
 export const editSchema = z.object({
   segments: z.array(segmentSchema).min(1),
   zooms: z.array(zoomSchema),
+  /** Smart Blur regions (blur.ts); missing on edits from before M6. */
+  blurs: z.array(blurSchema).default([]),
 });
+/** The cut alone, so one broken blur region cannot throw the whole edit away. */
+const cutSchema = editSchema.omit({ blurs: true });
 
 export type Segment = z.infer<typeof segmentSchema>;
 export type Zoom = z.infer<typeof zoomSchema>;
@@ -69,6 +74,7 @@ export function defaultEdit(duration: number): Edit {
   return {
     segments: [{ id: newId(), start: 0, end: Math.max(duration, MIN_LENGTH), speed: 1 }],
     zooms: [],
+    blurs: [],
   };
 }
 
@@ -77,11 +83,12 @@ export function defaultEdit(duration: number): Edit {
  * clipped to the recording and stripped of overlaps, so the rest of the app can rely on that order.
  */
 export function parseEdit(value: unknown, duration: number): Edit {
-  const parsed = editSchema.safeParse(value);
+  const parsed = cutSchema.safeParse(value);
   if (!parsed.success) return defaultEdit(duration);
   const segments = clipSorted(parsed.data.segments, duration);
   if (segments.length === 0) return defaultEdit(duration);
-  return { segments, zooms: clipSorted(parsed.data.zooms, duration) };
+  const blurs = parseBlurs((value as { blurs?: unknown }).blurs, duration);
+  return { segments, zooms: clipSorted(parsed.data.zooms, duration), blurs };
 }
 
 function clipSorted<T extends { start: number; end: number }>(items: T[], duration: number): T[] {

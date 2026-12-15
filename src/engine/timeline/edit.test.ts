@@ -22,7 +22,7 @@ import {
 const seg = (id: string, start: number, end: number, speed = 1) => ({ id, start, end, speed });
 
 /** 0–2 at 1×, cut 2–4, 4–8 at 2×: 2 s + 2 s = 4 s of output. */
-const cut: Edit = { segments: [seg("a", 0, 2), seg("b", 4, 8, 2)], zooms: [] };
+const cut: Edit = { segments: [seg("a", 0, 2), seg("b", 4, 8, 2)], zooms: [], blurs: [] };
 
 describe("edit model", () => {
   it("starts as the whole recording", () => {
@@ -103,6 +103,7 @@ describe("edit model", () => {
     const edit: Edit = {
       segments: [seg("a", 0, 10)],
       zooms: [{ id: "z", start: 2, end: 6, scale: 2, x: 0.25, y: 0.75 }],
+      blurs: [],
     };
     expect(zoomAt(edit, 1).scale).toBe(1);
     expect(zoomAt(edit, 2).scale).toBe(1);
@@ -119,6 +120,7 @@ describe("edit model", () => {
         { id: "a", start: 1, end: 3, scale: 2, x: 0.2, y: 0.2 },
         { id: "b", start: 3, end: 5, scale: 3, x: 0.8, y: 0.8 },
       ],
+      blurs: [],
     };
     expect(zoomAt(edit, 2.99).scale).toBe(2);
     expect(zoomAt(edit, 3).scale).toBe(2);
