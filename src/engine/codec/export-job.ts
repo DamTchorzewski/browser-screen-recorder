@@ -22,6 +22,9 @@ import {
 import { Compositor, type TrackFrame } from "@/engine/compositor/compositor";
 import type { Size } from "@/engine/compositor/layout";
 import type { ProjectStyle } from "@/engine/compositor/style";
+import { CursorFrames } from "@/engine/analysis/cursor-frame";
+import { cursorSprite } from "@/engine/analysis/cursor-sprite";
+import type { CursorTrack } from "@/engine/analysis/track";
 import { outputDuration, outputToSource, zoomAt, type Edit } from "@/engine/timeline/edit";
 import { retime } from "@/engine/timeline/retime";
 import { gifDelays, GifWriter } from "./gif";
@@ -40,6 +43,8 @@ export interface ExportJob {
   style: ProjectStyle;
   /** The cut: kept segments, their speeds, the zooms. The output is as long as outputDuration(edit). */
   edit: Edit;
+  /** The cursor found by Auto-zoom, drawn as the style says; null leaves the recording as it is. */
+  cursor: CursorTrack | null;
   screen: Blob;
   /** The camera recording and how many seconds after the screen it started. */
   camera: { blob: Blob; offsetSeconds: number } | null;
@@ -207,6 +212,8 @@ export async function runExport(
       preserveDrawingBuffer: true,
     });
     compositor.resize(size);
+    const cursorFrames = new CursorFrames(sourceSize.width / sourceSize.height);
+    if (job.cursor) compositor.setCursorSprite(cursorSprite(job.cursor.fill));
     if (job.backgroundImage) {
       const bg = job.backgroundImage;
       compositor.setBackgroundImage({ source: bg, size: { width: bg.width, height: bg.height } });
@@ -232,6 +239,7 @@ export async function runExport(
             camera:
               cameraTrack && style.camera.visible ? trackFrame(cameraFrame, cameraSize) : null,
             zoom: zoomAt(job.edit, sourceTimes[i] ?? 0),
+            cursor: cursorFrames.at(job.cursor ?? undefined, style.cursor, sourceTimes[i] ?? 0),
           });
         } finally {
           screenFrame?.close();

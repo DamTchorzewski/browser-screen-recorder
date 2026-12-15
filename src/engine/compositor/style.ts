@@ -53,6 +53,15 @@ export const styleSchema = z.object({
     /** Diameter (or side) in points. */
     size: z.number().min(80).max(540),
   }),
+  /** The cursor, once Auto-zoom has found it in the recording. */
+  cursor: z.object({
+    /** Paint the recorded cursor out and draw one that glides. */
+    smooth: z.boolean(),
+    /** Size of the drawn cursor, relative to the recorded one. */
+    size: z.number().min(0.5).max(3),
+    /** A ring where the cursor clicks. */
+    clicks: z.boolean(),
+  }),
 });
 export type ProjectStyle = z.infer<typeof styleSchema>;
 
@@ -80,6 +89,7 @@ export function defaultStyle(): ProjectStyle {
     radius: 18,
     shadow: { size: 60, opacity: 0.45 },
     camera: { visible: true, position: "bottom-right", shape: "circle", size: 240 },
+    cursor: { smooth: true, size: 1.25, clicks: true },
   };
 }
 
@@ -103,5 +113,6 @@ export function parseStyle(value: unknown): ProjectStyle {
     radius: pick(shape.radius, v.radius, base.radius),
     shadow: pick(shape.shadow, v.shadow, base.shadow),
     camera: pick(shape.camera, v.camera, base.camera),
+    cursor: pick(shape.cursor, v.cursor, base.cursor),
   };
 }

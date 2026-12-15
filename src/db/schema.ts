@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from "dexie";
 import type { ProjectStyle } from "@/engine/compositor/style";
+import type { CursorTrack } from "@/engine/analysis/track";
 import type { Edit } from "@/engine/timeline/edit";
 import type { TrackKind } from "@/engine/storage/media-store";
 
@@ -33,6 +34,8 @@ export interface Project {
   style?: ProjectStyle;
   /** The cut: kept segments, speeds and zooms. Missing until the first edit: read it with parseEdit. */
   edit?: Edit;
+  /** Where the cursor was and where it clicked, found by Auto-zoom. Missing until it ran. */
+  cursor?: CursorTrack;
 }
 
 /** A file the user brought in, such as a background image. Kept until no project uses it. */

@@ -1,5 +1,6 @@
 import type { Asset, FrameCraftDb, Project, TrackInfo } from "@/db/schema";
 import { styleSchema, type ProjectStyle } from "@/engine/compositor/style";
+import { cursorTrackSchema, type CursorTrack } from "@/engine/analysis/track";
 import { editSchema, type Edit } from "@/engine/timeline/edit";
 import type { MediaStore } from "@/engine/storage/media-store";
 
@@ -78,6 +79,14 @@ export class ProjectRepository {
   /** Saves the cut of a project. Throws on an edit that does not validate (a bug, never user input). */
   async setEdit(id: string, edit: Edit): Promise<void> {
     await this.db.projects.update(id, { edit: editSchema.parse(edit), updatedAt: this.now() });
+  }
+
+  /** Saves the cursor found in a recording. */
+  async setCursor(id: string, cursor: CursorTrack): Promise<void> {
+    await this.db.projects.update(id, {
+      cursor: cursorTrackSchema.parse(cursor),
+      updatedAt: this.now(),
+    });
   }
 
   async remove(id: string): Promise<void> {

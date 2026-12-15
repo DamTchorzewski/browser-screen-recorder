@@ -42,6 +42,15 @@ uniform float u_shadowBlur;
 uniform float u_shadowOffset;
 uniform float u_shadowOpacity;
 
+// The cursor: the recorded one painted out (a box in screen texture coordinates), a smooth one drawn on top
+// from a sprite (its rectangle in output pixels), and a ring where it clicked (centre, radius, strength).
+uniform bool u_hide;
+uniform vec4 u_hideBox;
+uniform bool u_hasCursor;
+uniform sampler2D u_cursor;
+uniform vec4 u_cursorRect;
+uniform vec4 u_click;
+
 uniform sampler2D u_camera;
 uniform bool u_hasCamera;
 uniform vec4 u_cam;
@@ -66,6 +75,22 @@ float hash(vec2 p) {
 
 vec3 srgbToLinear(vec3 c) { return pow(c, vec3(2.2)); }
 vec3 linearToSrgb(vec3 c) { return pow(c, vec3(1.0 / 2.2)); }
+
+// The recording at a texture coordinate; inside the hide box, a patch blended from the box's four edges, which
+// on flat UI is invisible and on text reads as a soft smudge under the drawn cursor.
+vec3 screenAt(vec2 uv) {
+  if (u_hide && all(greaterThan(uv, u_hideBox.xy)) && all(lessThan(uv, u_hideBox.xy + u_hideBox.zw))) {
+    vec2 a = u_hideBox.xy;
+    vec2 b = u_hideBox.xy + u_hideBox.zw;
+    vec2 f = (uv - a) / u_hideBox.zw;
+    vec3 left = texture(u_screen, vec2(a.x, uv.y)).rgb;
+    vec3 right = texture(u_screen, vec2(b.x, uv.y)).rgb;
+    vec3 top = texture(u_screen, vec2(uv.x, a.y)).rgb;
+    vec3 bottom = texture(u_screen, vec2(uv.x, b.y)).rgb;
+    return 0.5 * mix(left, right, f.x) + 0.5 * mix(top, bottom, f.y);
+  }
+  return texture(u_screen, uv).rgb;
+}
 
 vec3 background(vec2 p) {
   if (u_bgKind == 1) return u_from;
@@ -104,8 +129,23 @@ void main() {
   float dw = sdRoundRect(p, u_window, u_radius);
   float aw = clamp(0.5 - dw, 0.0, 1.0);
   if (aw > 0.0) {
-    vec3 screenColor = u_hasScreen ? texture(u_screen, (p - u_window.xy) / u_window.zw).rgb : vec3(0.0);
+    vec3 screenColor = u_hasScreen ? screenAt((p - u_window.xy) / u_window.zw) : vec3(0.0);
     color = mix(color, screenColor, aw);
+  }
+
+  // Click ring, then the cursor: both part of the scene, so they zoom with it.
+  if (u_click.w > 0.0) {
+    float d = abs(length(p - u_click.xy) - u_click.z);
+    float ring = clamp(1.0 - d / max(1.0, u_click.z * 0.18), 0.0, 1.0);
+    float inside = step(length(p - u_click.xy), u_click.z) * 0.18;
+    color = mix(color, vec3(1.0, 0.37, 0.48), clamp(ring + inside, 0.0, 1.0) * u_click.w);
+  }
+  if (u_hasCursor) {
+    vec2 local = (p - u_cursorRect.xy) / u_cursorRect.zw;
+    if (all(greaterThanEqual(local, vec2(0.0))) && all(lessThanEqual(local, vec2(1.0)))) {
+      vec4 c = texture(u_cursor, local);
+      color = mix(color, c.rgb, c.a);
+    }
   }
 
   // Camera bubble with a small shadow and a hairline edge.

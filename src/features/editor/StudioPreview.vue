@@ -6,6 +6,8 @@ import type { Project } from "@/db/schema";
 import { Compositor, type TrackFrame } from "@/engine/compositor/compositor";
 import { outputSize, type Size } from "@/engine/compositor/layout";
 import type { ProjectStyle } from "@/engine/compositor/style";
+import { CursorFrames } from "@/engine/analysis/cursor-frame";
+import { cursorSprite } from "@/engine/analysis/cursor-sprite";
 import { zoomAt, zoomView, type Zoom } from "@/engine/timeline/edit";
 import { mediaStore } from "@/features/projects/services";
 import type { Playback } from "./usePlayback";
@@ -26,6 +28,19 @@ const emit = defineEmits<{
   /** The new focus of the aimed zoom, as fractions of the frame; `done` at the end of a drag. */
   aim: [x: number, y: number, done: boolean];
 }>();
+
+const cursorFrames = computed(
+  () => new CursorFrames((screenTrack.value?.width ?? 16) / (screenTrack.value?.height ?? 9)),
+);
+// The drawn cursor matches the recorded one: white or black.
+watch(
+  () => props.project.cursor?.fill,
+  (fill) => {
+    if (fill) compositor.value?.setCursorSprite(cursorSprite(fill));
+    requestDraw();
+  },
+);
+watch(() => props.project.cursor, requestDraw);
 
 const aimView = computed(() => (props.aim ? zoomView(props.aim) : null));
 let aiming: { dx: number; dy: number } | null = null;
@@ -139,6 +154,7 @@ function draw(): void {
     style: props.styleValue,
     screen: track(screen.value, screenTrack.value),
     camera: cameraUrl.value ? track(camera.value, cameraTrack.value) : null,
+    cursor: cursorFrames.value.at(props.project.cursor, props.styleValue.cursor, time.value),
     zoom:
       props.playback.edit.value && !props.aim
         ? zoomAt(props.playback.edit.value, time.value)
@@ -185,6 +201,8 @@ onMounted(() => {
   try {
     // preserveDrawingBuffer keeps the last frame readable (tests, "copy frame"); the cost is one copy per frame.
     compositor.value = new Compositor(canvas.value, { preserveDrawingBuffer: true });
+    if (props.project.cursor)
+      compositor.value.setCursorSprite(cursorSprite(props.project.cursor.fill));
     fitCanvas();
   } catch (e) {
     failure.value = e instanceof Error ? e.message : "The preview could not start.";
