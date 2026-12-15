@@ -3,6 +3,7 @@ import type { Project } from "@/db/schema";
 import type { ExportProgress, ExportResult } from "@/engine/codec/export-job";
 import { exportFileName, type ExportSettings } from "@/engine/codec/settings";
 import type { ProjectStyle } from "@/engine/compositor/style";
+import type { Edit } from "@/engine/timeline/edit";
 import { mediaStore, projects } from "@/features/projects/services";
 import type { FromWorker, ToWorker } from "./protocol";
 
@@ -41,6 +42,7 @@ export function useExport() {
   async function start(
     project: Project,
     style: ProjectStyle,
+    edit: Edit,
     settings: ExportSettings,
   ): Promise<void> {
     if (state.value === "running") return;
@@ -97,7 +99,7 @@ export function useExport() {
           // Vue proxies (nested ones too) cannot be cloned into a worker: send plain JSON copies.
           settings: JSON.parse(JSON.stringify(settings)) as ExportSettings,
           style: JSON.parse(JSON.stringify(style)) as ProjectStyle,
-          durationSeconds: project.durationMs / 1000,
+          edit: JSON.parse(JSON.stringify(edit)) as Edit,
           screen,
           camera:
             cameraBlob && cameraInfo

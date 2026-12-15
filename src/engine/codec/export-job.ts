@@ -1,5 +1,6 @@
 import {
   ALL_FORMATS,
+  AudioSample,
   AudioSampleSink,
   AudioSampleSource,
   BlobSource,
@@ -21,6 +22,8 @@ import {
 import { Compositor, type TrackFrame } from "@/engine/compositor/compositor";
 import type { Size } from "@/engine/compositor/layout";
 import type { ProjectStyle } from "@/engine/compositor/style";
+import { outputDuration, outputToSource, zoomAt, type Edit } from "@/engine/timeline/edit";
+import { retime } from "@/engine/timeline/retime";
 import { gifDelays, GifWriter } from "./gif";
 import {
   AUDIO_CODECS_BY_FORMAT,
@@ -35,7 +38,8 @@ import {
 export interface ExportJob {
   settings: ExportSettings;
   style: ProjectStyle;
-  durationSeconds: number;
+  /** The cut: kept segments, their speeds, the zooms. The output is as long as outputDuration(edit). */
+  edit: Edit;
   screen: Blob;
   /** The camera recording and how many seconds after the screen it started. */
   camera: { blob: Blob; offsetSeconds: number } | null;
@@ -104,6 +108,56 @@ async function* framesAt(
 }
 
 /**
+ * The sound of the kept segments, one after another in output time; segments at another speed are
+ * resampled (the pitch follows the speed). The caller closes every sample.
+ */
+async function* editedAudio(track: InputAudioTrack, edit: Edit): AsyncGenerator<AudioSample> {
+  const sink = new AudioSampleSink(track);
+  let outputStart = 0;
+  for (const segment of edit.segments) {
+    for await (const sample of sink.samples(segment.start, segment.end)) {
+      try {
+        const rate = sample.sampleRate;
+        const from = Math.max(0, Math.round((segment.start - sample.timestamp) * rate));
+        const to = Math.min(
+          sample.numberOfFrames,
+          Math.round((segment.end - sample.timestamp) * rate),
+        );
+        if (to - from <= 0) continue;
+        const planes: Float32Array[] = [];
+        for (let c = 0; c < sample.numberOfChannels; c++) {
+          const plane = new Float32Array(to - from);
+          sample.copyTo(plane, {
+            planeIndex: c,
+            format: "f32-planar",
+            frameOffset: from,
+            frameCount: to - from,
+          });
+          planes.push(plane);
+        }
+        const out = retime(planes, segment.speed);
+        const frames = out[0]?.length ?? 0;
+        if (frames === 0) continue;
+        const data = new Float32Array(frames * out.length);
+        out.forEach((plane, c) => {
+          data.set(plane, c * frames);
+        });
+        yield new AudioSample({
+          data,
+          format: "f32-planar",
+          numberOfChannels: out.length,
+          sampleRate: rate,
+          timestamp: outputStart + (sample.timestamp + from / rate - segment.start) / segment.speed,
+        });
+      } finally {
+        sample.close();
+      }
+    }
+    outputStart += (segment.end - segment.start) / segment.speed;
+  }
+}
+
+/**
  * Renders a project to a video or a GIF, frame by frame: decode (WebCodecs through Mediabunny), draw with the same
  * compositor as the preview on an OffscreenCanvas, encode, mux. Runs in a worker. Every VideoFrame and sample is
  * closed as soon as it is drawn, so memory stays flat however long the recording is.
@@ -144,7 +198,9 @@ export async function runExport(
       : { width: 1, height: 1 };
 
     const size = exportSize(style.aspect, sourceSize, settings.resolution);
-    const times = frameTimes(job.durationSeconds, settings.fps);
+    const times = frameTimes(outputDuration(job.edit), settings.fps);
+    // The source time behind every output frame; always increasing, because segments are in order.
+    const sourceTimes = times.map((t) => outputToSource(job.edit, t).source);
     const canvas = new OffscreenCanvas(size.width, size.height);
     const compositor = new Compositor(canvas, {
       // The encoder reads the canvas after an await, when WebGL may already have cleared an unpreserved buffer.
@@ -166,7 +222,7 @@ export async function runExport(
     /** Draws the frame at index i; the caller encodes the canvas. */
     async function* rendered(): AsyncGenerator<number> {
       let i = 0;
-      for await (const pair of framesAt(times, sinks.screen, sinks.camera)) {
+      for await (const pair of framesAt(sourceTimes, sinks.screen, sinks.camera)) {
         const screenFrame = pair.screen?.toVideoFrame() ?? null;
         const cameraFrame = pair.camera?.toVideoFrame() ?? null;
         try {
@@ -175,6 +231,7 @@ export async function runExport(
             screen: trackFrame(screenFrame, sourceSize),
             camera:
               cameraTrack && style.camera.visible ? trackFrame(cameraFrame, cameraSize) : null,
+            zoom: zoomAt(job.edit, sourceTimes[i] ?? 0),
           });
         } finally {
           screenFrame?.close();
@@ -272,10 +329,7 @@ export async function runExport(
       await output.start();
 
       // Audio is pumped alongside the video, a little ahead of it, so the muxer can interleave without buffering.
-      const audioIt =
-        audio && audioTrack
-          ? new AudioSampleSink(audioTrack).samples(0, job.durationSeconds)
-          : null;
+      const audioIt = audio && audioTrack ? editedAudio(audioTrack, job.edit) : null;
       let audioDone = !audioIt;
       async function pumpAudio(until: number): Promise<void> {
         while (audioIt && audio && !audioDone) {

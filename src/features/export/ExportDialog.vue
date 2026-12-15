@@ -31,10 +31,11 @@ import {
   type ExportSettings,
 } from "@/engine/codec/settings";
 import type { ProjectStyle } from "@/engine/compositor/style";
+import { outputDuration, type Edit } from "@/engine/timeline/edit";
 import { formatBytes, formatTimecode } from "@/lib/format";
 import { download, useExport } from "./useExport";
 
-const props = defineProps<{ project: Project; styleValue: ProjectStyle }>();
+const props = defineProps<{ project: Project; styleValue: ProjectStyle; edit: Edit }>();
 
 const open = ref(false);
 const stored = useLocalStorage<ExportSettings>("framecraft:export", defaultExportSettings());
@@ -73,7 +74,7 @@ const size = computed(() =>
     settings.value.resolution,
   ),
 );
-const duration = computed(() => props.project.durationMs / 1000);
+const duration = computed(() => outputDuration(props.edit));
 const estimate = computed(() =>
   estimateBytes(
     settings.value,
@@ -137,7 +138,7 @@ function onOpenChange(value: boolean): void {
         v-if="state === 'idle'"
         id="export-form"
         class="flex flex-col gap-5"
-        @submit.prevent="start(project, styleValue, settings)"
+        @submit.prevent="start(project, styleValue, edit, settings)"
       >
         <div class="flex flex-col gap-2">
           <span id="exp-format" class="text-sm font-medium">Format</span>
