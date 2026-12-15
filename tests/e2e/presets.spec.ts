@@ -15,7 +15,7 @@ const TEAM_LOOK = {
     radius: 10,
     shadow: { size: 20, opacity: 0.3 },
     camera: { visible: false, position: "top-left", shape: "square", size: 200 },
-    cursor: { smooth: true, size: 1.5, clicks: false },
+    cursor: { smooth: true, size: 1.5, clicks: false, hideIdle: true },
   },
   export: { format: "webm", resolution: 720, fps: 24, quality: "high", preferAv1: false },
 };

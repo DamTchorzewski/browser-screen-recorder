@@ -195,6 +195,28 @@ export function recordedCursorBox(
   return { x: x0, y: y0, width: w * 1.15 + (2 * margin) / aspect, height: h * 1.08 + 2 * margin };
 }
 
+/** A cursor resting longer than this many seconds is hidden when the style asks for it. */
+export const IDLE_HIDE = 1.5;
+/** Movement below this (fraction of the frame height) is a resting hand, not a move. */
+const IDLE_MOVE = 0.004;
+
+/**
+ * Seconds the cursor has rested at a time: since the last analysed point that moved away from it. Zero while it
+ * moves, and when it is not found.
+ */
+export function restingFor(points: CursorTrack["points"], t: number): number {
+  const i = indexAt(points, t);
+  const p = points[i];
+  if (!p || p[0] > t) return 0;
+  let since = p[0];
+  for (let k = i - 1; k >= 0; k--) {
+    const q = points[k];
+    if (!q || Math.hypot(q[1] - p[1], q[2] - p[2]) > IDLE_MOVE || since - q[0] > HIDE_AFTER) break;
+    since = q[0];
+  }
+  return t - since;
+}
+
 /** Seconds a click highlight lasts. */
 export const CLICK_DURATION = 0.45;
 

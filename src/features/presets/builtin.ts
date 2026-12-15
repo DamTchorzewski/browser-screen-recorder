@@ -4,7 +4,7 @@ import { PRESET_FORMAT, PRESET_SCHEMA_URL, presetSchema, type Preset } from "./s
  * The built-in gallery: one preset per place a screen recording usually goes. Each sets the aspect, a
  * backdrop from the Studio Ember hues, the frame, the camera bubble and the export that suits the platform.
  */
-const cursor = { smooth: true, size: 1.25, clicks: true };
+const cursor = { smooth: true, size: 1.25, clicks: true, hideIdle: true };
 
 const RAW: Omit<Preset, "format" | "version" | "$schema">[] = [
   {

@@ -373,6 +373,14 @@ function onFile(event: Event): void {
             @update:model-value="(v) => patchCursor({ clicks: v })"
           />
         </div>
+        <div v-if="style.cursor.smooth" class="flex items-center justify-between gap-3">
+          <span id="cursor-idle" class="text-sm">Hide when still</span>
+          <Switch
+            :model-value="style.cursor.hideIdle"
+            aria-labelledby="cursor-idle"
+            @update:model-value="(v) => patchCursor({ hideIdle: v })"
+          />
+        </div>
         <div v-if="style.cursor.smooth" class="flex flex-col gap-2">
           <div class="flex items-baseline justify-between">
             <span class="text-sm" aria-hidden="true">Cursor size</span>
