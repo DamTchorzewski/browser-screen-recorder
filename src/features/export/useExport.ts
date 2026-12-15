@@ -3,6 +3,7 @@ import type { Project } from "@/db/schema";
 import type { ExportProgress, ExportResult } from "@/engine/codec/export-job";
 import { exportFileName, type ExportSettings } from "@/engine/codec/settings";
 import type { ProjectStyle } from "@/engine/compositor/style";
+import type { CursorTrack } from "@/engine/analysis/track";
 import type { Edit } from "@/engine/timeline/edit";
 import { mediaStore, projects } from "@/features/projects/services";
 import type { FromWorker, ToWorker } from "./protocol";
@@ -100,6 +101,9 @@ export function useExport() {
           settings: JSON.parse(JSON.stringify(settings)) as ExportSettings,
           style: JSON.parse(JSON.stringify(style)) as ProjectStyle,
           edit: JSON.parse(JSON.stringify(edit)) as Edit,
+          cursor: project.cursor
+            ? (JSON.parse(JSON.stringify(project.cursor)) as CursorTrack)
+            : null,
           screen,
           camera:
             cameraBlob && cameraInfo

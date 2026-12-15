@@ -1,6 +1,7 @@
 import { cameraCrop, computeLayout, fitCover, type FrameLayout, type Size } from "./layout";
 import { FRAGMENT_SHADER, VERTEX_SHADER } from "./shaders";
 import type { ProjectStyle } from "./style";
+import type { CursorSprite } from "../analysis/cursor-sprite";
 import { zoomView, type ZoomState } from "../timeline/edit";
 
 /** Anything WebGL can upload as a texture: a playing video, a decoded VideoFrame, an ImageBitmap. */
@@ -15,6 +16,18 @@ export interface TrackFrame {
   size: Size;
 }
 
+/** The cursor at this frame; positions are fractions of the recording's frame. */
+export interface CursorInput {
+  /** The hotspot of the cursor to draw, or null to draw none. */
+  at: { x: number; y: number } | null;
+  /** Height of the drawn arrow, as a fraction of the recording's height. */
+  height: number;
+  /** The recorded cursor to paint out, or null to leave the recording as it is. */
+  hide: { x: number; y: number; width: number; height: number } | null;
+  /** A click being highlighted, with how far along it is (0..1). */
+  click: { x: number; y: number; progress: number } | null;
+}
+
 /** One frame to draw: the style and the recorded tracks (null when a track does not exist). */
 export interface FrameInput {
   style: ProjectStyle;
@@ -22,6 +35,8 @@ export interface FrameInput {
   camera: TrackFrame | null;
   /** The zoom at this moment; no zoom when missing. */
   zoom?: ZoomState;
+  /** The cursor at this moment; the recording is drawn as it is when missing. */
+  cursor?: CursorInput;
 }
 
 export class CompositorError extends Error {}
@@ -43,6 +58,12 @@ const UNIFORMS = [
   "u_shadowBlur",
   "u_shadowOffset",
   "u_shadowOpacity",
+  "u_hide",
+  "u_hideBox",
+  "u_hasCursor",
+  "u_cursor",
+  "u_cursorRect",
+  "u_click",
   "u_camera",
   "u_hasCamera",
   "u_cam",
@@ -66,7 +87,14 @@ export class Compositor {
   private readonly gl: WebGL2RenderingContext;
   private program!: WebGLProgram;
   private uniforms!: Record<Uniform, WebGLUniformLocation | null>;
-  private textures!: { screen: WebGLTexture; camera: WebGLTexture; background: WebGLTexture };
+  private textures!: {
+    screen: WebGLTexture;
+    camera: WebGLTexture;
+    background: WebGLTexture;
+    cursor: WebGLTexture;
+  };
+  private cursorSprite: CursorSprite | null = null;
+  private cursorDirty = false;
   private backgroundImage: { source: FrameSource; size: Size } | null = null;
   private backgroundDirty = false;
   private lost = false;
@@ -105,6 +133,7 @@ export class Compositor {
     this.lost = false;
     this.init();
     this.backgroundDirty = this.backgroundImage !== null;
+    this.cursorDirty = this.cursorSprite !== null;
   };
 
   private init(): void {
@@ -128,11 +157,13 @@ export class Compositor {
       screen: this.createTexture(true),
       camera: this.createTexture(true),
       background: this.createTexture(false),
+      cursor: this.createTexture(false),
     };
     gl.useProgram(program);
     gl.uniform1i(this.uniforms.u_screen, 0);
     gl.uniform1i(this.uniforms.u_camera, 1);
     gl.uniform1i(this.uniforms.u_bgImage, 2);
+    gl.uniform1i(this.uniforms.u_cursor, 3);
     // The full-frame triangle needs no buffers, but WebGL wants a vertex array bound.
     gl.bindVertexArray(gl.createVertexArray());
   }
@@ -189,6 +220,12 @@ export class Compositor {
   setBackgroundImage(image: { source: FrameSource; size: Size } | null): void {
     this.backgroundImage = image;
     this.backgroundDirty = image !== null;
+  }
+
+  /** The image of the drawn cursor (from `cursorSprite`); set once, or when its colour changes. */
+  setCursorSprite(sprite: CursorSprite): void {
+    this.cursorSprite = sprite;
+    this.cursorDirty = true;
   }
 
   /** Sets the drawing buffer size (output pixels). */
@@ -272,6 +309,8 @@ export class Compositor {
       }
     }
 
+    this.setCursorUniforms(input, layout);
+
     const cam = layout.camera;
     if (cam && input.camera) {
       if (input.camera.source) this.upload(1, this.textures.camera, input.camera.source, true);
@@ -291,8 +330,68 @@ export class Compositor {
     gl.bindTexture(gl.TEXTURE_2D, this.textures.camera);
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, this.textures.background);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, this.textures.cursor);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return layout;
+  }
+
+  private setCursorUniforms(input: FrameInput, layout: FrameLayout): void {
+    const gl = this.gl;
+    const u = this.uniforms;
+    const c = input.cursor;
+    const w = layout.window;
+    if (this.cursorDirty && this.cursorSprite) {
+      const sprite = this.cursorSprite;
+      gl.activeTexture(gl.TEXTURE3);
+      gl.bindTexture(gl.TEXTURE_2D, this.textures.cursor);
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        sprite.width,
+        sprite.height,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        sprite.data,
+      );
+      this.cursorDirty = false;
+    }
+    gl.uniform1i(u.u_hide, c?.hide ? 1 : 0);
+    if (c?.hide) gl.uniform4f(u.u_hideBox, c.hide.x, c.hide.y, c.hide.width, c.hide.height);
+    const sprite = this.cursorSprite;
+    if (c?.at && sprite) {
+      // The sprite is scaled so its arrow is as tall as asked; the hotspot lands on the point.
+      const px = (c.height * w.height) / sprite.arrowHeight;
+      const hx = w.x + c.at.x * w.width;
+      const hy = w.y + c.at.y * w.height;
+      gl.uniform1i(u.u_hasCursor, 1);
+      gl.uniform4f(
+        u.u_cursorRect,
+        hx - sprite.hotspot.x * px,
+        hy - sprite.hotspot.y * px,
+        sprite.width * px,
+        sprite.height * px,
+      );
+    } else {
+      gl.uniform1i(u.u_hasCursor, 0);
+    }
+    if (c?.click) {
+      const size = c.height * w.height;
+      const t = c.click.progress;
+      // The ring grows quickly and fades: ease out.
+      const grow = 1 - (1 - t) ** 3;
+      gl.uniform4f(
+        u.u_click,
+        w.x + c.click.x * w.width,
+        w.y + c.click.y * w.height,
+        size * (0.35 + 0.9 * grow),
+        0.85 * (1 - t),
+      );
+    } else {
+      gl.uniform4f(u.u_click, 0, 0, 0, 0);
+    }
   }
 
   dispose(): void {
@@ -302,6 +401,7 @@ export class Compositor {
     gl.deleteTexture(this.textures.screen);
     gl.deleteTexture(this.textures.camera);
     gl.deleteTexture(this.textures.background);
+    gl.deleteTexture(this.textures.cursor);
     gl.deleteProgram(this.program);
     gl.getExtension("WEBGL_lose_context")?.loseContext();
   }
