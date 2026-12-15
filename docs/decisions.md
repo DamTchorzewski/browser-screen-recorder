@@ -12,6 +12,7 @@ the date and the reason. A changed decision gets a new row; the old one says it 
 | [0003](adr/0003-store-recordings-as-chunks-in-opfs.md) | Store each recording as one-second chunk files in OPFS      | accepted |
 | [0004](adr/0004-one-pass-webgl2-compositor.md)         | Draw each frame in one WebGL2 pass; style lengths in points | accepted |
 | [0005](adr/0005-export-in-a-worker-to-opfs.md)         | Export frame by frame in a worker, streamed to OPFS         | accepted |
+| [0006](adr/0006-cut-as-segments-of-source-time.md)     | The cut as segments of source time, with snapshot undo      | accepted |
 
 ## Other decisions
 
@@ -28,4 +29,4 @@ the date and the reason. A changed decision gets a new row; the old one says it 
 | 2026-12-15 | light `--primary` `#C9304F` instead of DESIGN.md `#D93A5A`                                                                                     | `#D93A5A` is 4.3:1 with white text; `#C9304F` passes 4.5:1                                        |
 | 2026-12-15 | text on the ember gradient is ink `#16131D`, not white                                                                                         | white fails 4.5:1 on the coral and pink stops; ink passes on all three                            |
 | 2026-12-15 | a separate `--hover` token; `--accent` is the violet selection colour                                                                          | shadcn uses `accent` for hover, DESIGN.md uses it for selection                                   |
-| 2026-12-15 | motion-v and vue-konva are added with the first feature that uses them (M4, M6)                                                                | no unused dependencies                                                                            |
+| 2026-12-15 | motion-v and vue-konva are added with the first feature that uses them                                                                         | no unused dependencies                                                                            |

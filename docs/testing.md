@@ -25,6 +25,7 @@ Chromium runs with fake media devices (`--use-fake-device-for-media-stream`, `--
 | `reduced-motion.spec.ts` | no running animation with `prefers-reduced-motion: reduce`                                                                                                                              |
 | `record.spec.ts`         | records 5 s of the fake screen, camera and microphone, reloads, plays it back, lists and deletes it (desktop only)                                                                      |
 | `compositor.spec.ts`     | the inspector restyles the preview (pixels read back from the canvas), 9:16, the camera, blur and image backgrounds; the style survives a reload                                        |
+| `timeline.spec.ts`       | split, cut, undo and redo, 2× speed and a zoom aimed with the keyboard; axe in both themes; the exported MP4 is as long as the cut; the edit survives a reload                          |
 | `export.spec.ts`         | MP4 and WebM exports demuxed in Node with Mediabunny (size, frame count, duration, audio), played in the browser with the styled frame read back; a looping GIF; cancelling a 4K export |
 | `theme.spec.ts`          | the theme switch applies at once and survives a reload                                                                                                                                  |
 
