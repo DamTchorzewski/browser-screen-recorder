@@ -83,9 +83,36 @@ async function roughness(
   }, r);
 }
 
+/** Moves the playhead and waits until the preview shows that moment (a busy machine seeks slowly). */
 async function seek(page: Page, seconds: number): Promise<void> {
   await page.getByRole("slider", { name: "Position" }).fill(String(seconds));
-  await page.waitForTimeout(400);
+  await page.getByTestId("screen-video").evaluate(
+    (video: HTMLVideoElement, t) =>
+      new Promise<void>((resolve) => {
+        const settled = () => !video.seeking && Math.abs(video.currentTime - t) < 0.05;
+        const done = () => {
+          // The preview redraws on the next animation frame after the seek; give it two.
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              resolve();
+            });
+          });
+        };
+        if (settled()) {
+          done();
+          return;
+        }
+        const check = () => {
+          if (!settled()) return;
+          video.removeEventListener("seeked", check);
+          video.removeEventListener("timeupdate", check);
+          done();
+        };
+        video.addEventListener("seeked", check);
+        video.addEventListener("timeupdate", check);
+      }),
+    seconds,
+  );
 }
 
 test.describe("smart blur", () => {
