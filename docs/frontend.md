@@ -35,7 +35,8 @@ are variable fonts, self-hosted through Fontsource; nothing loads from a third-p
 
 - A floating top bar (`.panel`): logo, Projects and Presets, the Record pill in the middle, page actions on the right
   (the editor teleports its status and Export button into `#topbar-actions`), the privacy note and the theme switch.
-- The editor is three columns from `xl` up: library (recordings, backdrops) / stage and timeline / inspector. Below
+- The editor is three columns from `xl` up: library (recordings, backdrops, Smart Blur, presets) / stage and
+  timeline / inspector. Below
   `xl` the library folds away; below `lg` everything stacks.
 - Radius: 8 px controls, 14 px panels, 20 px stage frame. The stage has an inner ring and a large soft shadow; panels
   only a border.
@@ -46,6 +47,7 @@ are variable fonts, self-hosted through Fontsource; nothing loads from a third-p
 - Focus is a 2 px ring in `--ring`, offset from the control.
 - Nothing animates during recording; every transition is off under `prefers-reduced-motion`.
 - No gradient text, no glass, no neon glow (see "What not to copy" in DESIGN.md).
-- The editor works from the keyboard: Space plays, S splits at the playhead, Z adds a zoom, Delete removes the
+- The editor works from the keyboard: Space plays, S splits at the playhead, Z adds a zoom, B adds a blur region
+  (arrow keys move its box on the stage, and resize it from the corner handle), Delete removes the
   selection, Ctrl+Z and Ctrl+Shift+Z undo and redo, Escape clears the selection; trim handles move with the arrow
   keys (Shift for a second). Every target, trim handles included, is at least 24 px (WCAG 2.5.8).

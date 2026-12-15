@@ -36,7 +36,9 @@ style schema, the layout math, the WebGL2 renderer, [ADR 0004](adr/0004-one-pass
 `features/editor/` (the preview, the inspector, the style state). Since M3: `engine/codec/` (export settings, the
 export job, the GIF writer) and `features/export/` (the worker, the dialog,
 [ADR 0005](adr/0005-export-in-a-worker-to-opfs.md)). Since M4: `engine/timeline/` (the edit model and audio
-retiming, [ADR 0006](adr/0006-cut-as-segments-of-source-time.md)).
+retiming, [ADR 0006](adr/0006-cut-as-segments-of-source-time.md)). Since M6: `engine/timeline/blur.ts`,
+`engine/analysis/box-tracker.ts` and `features/presets/` (schema, gallery, the user's presets,
+[ADR 0008](adr/0008-tracked-blur-regions-and-json-presets.md)).
 
 ## Recording
 
@@ -73,6 +75,20 @@ retiming, [ADR 0006](adr/0006-cut-as-segments-of-source-time.md)).
 2. `suggestZooms` groups the clicks into zooms; they join the edit as one undo step (ADR 0007).
 3. With a track, `CursorFrames` gives the compositor the smoothed cursor, the box to paint the recorded one out
    of and the click ring for every frame, in the preview and the export alike; the style's `cursor` switches them.
+
+## Smart Blur and presets
+
+1. A blur region is part of the edit (`blurs`): a box in fractions of the recording, still or with a key every
+   0.1 s. `blursAt` gives the compositor the regions of a moment; the shader pixelates or blurs inside each box,
+   in the preview and the export alike.
+2. Follow content sends the region's time to `analysis.worker.ts`, which decodes it at 540 p and 10 fps and runs
+   `BoxTracker` forwards and backwards from where the box was placed; the keys join the edit as one undo step.
+3. Hide private text asks the browser's `TextDetector` for the lines in the frame on screen and blurs those that
+   look like an address, a number or a key (`sensitiveBoxes`).
+4. A preset (`features/presets/schema.ts`) carries the portable part of a style and optional export settings.
+   The gallery is the seven built-ins plus the user's own (Dexie `presets`); applying one sets the project style
+   and the shared export settings (`useExportSettings`). Files are `*.framecraft.json`, checked against
+   `/schemas/preset-v1.json`.
 
 ## Rules
 

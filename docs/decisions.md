@@ -14,6 +14,7 @@ the date and the reason. A changed decision gets a new row; the old one says it 
 | [0005](adr/0005-export-in-a-worker-to-opfs.md)                     | Export frame by frame in a worker, streamed to OPFS                     | accepted |
 | [0006](adr/0006-cut-as-segments-of-source-time.md)                 | The cut as segments of source time, with snapshot undo                  | accepted |
 | [0007](adr/0007-masked-template-tracker-and-synthetic-fixtures.md) | Masked template matching for the cursor, measured on synthetic fixtures | accepted |
+| [0008](adr/0008-tracked-blur-regions-and-json-presets.md)          | Blur regions tracked by template matching; presets as versioned JSON    | accepted |
 
 ## Other decisions
 
