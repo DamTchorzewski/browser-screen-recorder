@@ -96,7 +96,8 @@ Work happens on `<type>/<topic>` branches merged into `develop` by pull request,
 | [architecture.md](docs/architecture.md) | how the app is built                          |
 | [adr/](docs/adr/)                       | architecture decision records                 |
 | [decisions.md](docs/decisions.md)       | the ADR index and the other decisions         |
-| [frontend.md](docs/frontend.md)         | tokens, type, the crop-mark motif             |
+| [DESIGN.md](DESIGN.md)                  | the design brief: palette, type, layout       |
+| [frontend.md](docs/frontend.md)         | tokens, type, layout rules in the code        |
 | [testing.md](docs/testing.md)           | unit and e2e tests                            |
 | [deployment.md](docs/deployment.md)     | workflows, releases, hosting, variables       |
 | [privacy.md](docs/privacy.md)           | what is stored and sent (nothing)             |
