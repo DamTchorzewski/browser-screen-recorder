@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { suggestZooms, withSuggestedZooms } from "./suggest";
 import {
   buildTrack,
+  detectClicks,
   clickAt,
   cursorAt,
   type CursorTrack,
@@ -45,6 +46,27 @@ describe("cursor track", () => {
     expect(t?.points[0]).toEqual([0, 0.25, 0.25]);
     expect(t?.size).toBe(0.1);
     expect(t?.clicks).toEqual([[0.3, 0.5, 0.5]]);
+  });
+
+  it("finds a click that hides the cursor from the tracker for a moment", () => {
+    const frames = [
+      frame(0, 200, 100),
+      frame(0.1, 200, 100),
+      frame(0.2, null, null, 0.2),
+      frame(0.3, 200, 100, 0.2),
+      frame(0.7, null, null, 0.2),
+    ];
+    expect(detectClicks(frames, 400, 200)).toEqual([[0.2, 0.5, 0.5]]);
+  });
+
+  it("finds a click where the cursor leaves at once", () => {
+    const frames = [
+      frame(0, 200, 100),
+      frame(0.1, 200, 100),
+      frame(0.2, 210, 104, 0.2),
+      frame(0.3, 260, 120),
+    ];
+    expect(detectClicks(frames, 400, 200)).toEqual([[0.2, 0.5, 0.5]]);
   });
 
   it("gives up on a recording where the cursor was hardly ever found", () => {
