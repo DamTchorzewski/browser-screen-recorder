@@ -1,8 +1,24 @@
-// Runs after `vite build`: enforces the size budget of dist/ and writes a summary for GitHub Actions.
+// Runs after `vite build`: writes dist/version.json (the version and commit, read by the post-deploy check),
+// enforces the size budget of dist/ and writes a summary for GitHub Actions.
 // Standard: reops/standards/performance.md (size budget)
 
-import { appendFileSync, readdirSync, statSync } from "node:fs";
+import { execSync } from "node:child_process";
+import { appendFileSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+
+/** The commit being built: GitHub's, else the local checkout's, else unknown (a build outside git). */
+const commit = (() => {
+  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA;
+  try {
+    return execSync("git rev-parse HEAD", { stdio: ["ignore", "pipe", "ignore"] })
+      .toString()
+      .trim();
+  } catch {
+    return "unknown";
+  }
+})();
+const { version } = JSON.parse(readFileSync("package.json", "utf8"));
+writeFileSync("dist/version.json", `${JSON.stringify({ version, commit })}\n`);
 
 /** The whole build, without the lazily loaded ffmpeg.wasm fallback (fetched only when needed). */
 const BUDGET_BYTES = 8 * 1000 * 1000;
