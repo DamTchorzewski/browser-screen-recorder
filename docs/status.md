@@ -1,18 +1,18 @@
 # Status
 
-What works, per milestone of [plan.md](plan.md). As of 2026-12-15.
+What works, per milestone of [plan.md](plan.md). As of 2026-12-16.
 
-| Milestone | Branch                    | State     | Notes                                                                                                                        |
-| --------- | ------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| M0        | `chore/bootstrap`         | merged    | tooling, CI, community files, docs, design tokens, app shell                                                                 |
-| M1        | `feat/recorder`           | merged    | screen, camera, mic and screen sound → OPFS chunks; countdown, pause; projects; raw playback                                 |
-| M2        | `feat/compositor`         | merged    | WebGL2 compositor, inspector; 1080p60 rendered and encoded at 3.6× real time on a GPU ([testing.md](testing.md#performance)) |
-| M3        | `feat/export`             | merged    | MP4 (H.264/AV1 + AAC), WebM (VP9 + Opus), GIF; 720p-4K, 24/30/60 fps; progress, cancel                                       |
-| Design    | `feat/design-system`      | merged    | Studio Ember tokens, Geist, three-column studio, timeline look                                                               |
-| M4        | `feat/timeline-editor`    | merged    | split, trim, cut, speed, eased zooms aimed on the stage, undo; Cut quiet parts (M7, ADR 0009)                                |
-| M5        | `feat/auto-zoom`          | merged    | cursor tracker (≥ 90 % on the fixtures), clicks, Auto-zoom, smooth cursor, click rings, hide when still                      |
-| M6        | `feat/smart-blur-presets` | merged    | tracked blur and pixelate regions, Hide text (browser text detector), presets gallery, JSON import/export                    |
-| M7        | `chore/launch`            | in review | PWA, Firefox/WebKit e2e, quiet cuts, hide when still, keyless deploy, README, social preview, docs                           |
+| Milestone | Branch                    | State  | Notes                                                                                                                        |
+| --------- | ------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| M0        | `chore/bootstrap`         | merged | tooling, CI, community files, docs, design tokens, app shell                                                                 |
+| M1        | `feat/recorder`           | merged | screen, camera, mic and screen sound → OPFS chunks; countdown, pause; projects; raw playback                                 |
+| M2        | `feat/compositor`         | merged | WebGL2 compositor, inspector; 1080p60 rendered and encoded at 3.6× real time on a GPU ([testing.md](testing.md#performance)) |
+| M3        | `feat/export`             | merged | MP4 (H.264/AV1 + AAC), WebM (VP9 + Opus), GIF; 720p-4K, 24/30/60 fps; progress, cancel                                       |
+| Design    | `feat/design-system`      | merged | Studio Ember tokens, Geist, three-column studio, timeline look                                                               |
+| M4        | `feat/timeline-editor`    | merged | split, trim, cut, speed, eased zooms aimed on the stage, undo; Cut quiet parts (M7, ADR 0009)                                |
+| M5        | `feat/auto-zoom`          | merged | cursor tracker (≥ 90 % on the fixtures), clicks, Auto-zoom, smooth cursor, click rings, hide when still                      |
+| M6        | `feat/smart-blur-presets` | merged | tracked blur and pixelate regions, Hide text (browser text detector), presets gallery, JSON import/export                    |
+| M7        | `chore/launch`            | merged | PWA, Firefox/WebKit e2e, quiet cuts, hide when still, keyless deploy, README, social preview, docs                           |
 
 ## Scope of v1.0, checked
 
@@ -41,7 +41,7 @@ exists in Chromium only.
 - [x] `docs/`: architecture, ADRs 0001-0009, configuration, deployment (keyless), privacy, status, testing
 - [x] community files and issue forms in `.github/`
 - [x] `pnpm audit --prod` clean; `gitleaks detect` over the whole history clean (2026-12-15)
-- [x] release binaries with checksums (`release.yml`: zipped `dist/` + `SHA256SUMS.txt`), proven with `v1.0.0-rc.1`
+- [ ] release binaries with checksums (`release.yml`: zipped `dist/` + `SHA256SUMS.txt`), proven with `v1.0.0-rc.1`
 - [ ] `v1.0.0` released, the live demo deployed from `main` (waits for the owner's word, then automatic)
 - [ ] owner settings at the launch ([repository.md](repository.md)): labels, social preview, About, Discussions,
       Immutable releases, Private vulnerability reporting, CodeQL, visibility Public, profile README

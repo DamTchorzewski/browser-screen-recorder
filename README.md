@@ -166,6 +166,8 @@ Work happens on `<type>/<topic>` branches merged into `develop` by pull request,
 | [deployment.md](docs/deployment.md)     | workflows, releases, hosting, keyless deploy  |
 | [privacy.md](docs/privacy.md)           | what is stored and sent (nothing)             |
 | [repository.md](docs/repository.md)     | GitHub settings, an owner checklist           |
+| [releases/](docs/releases/)             | release notes, one file per version           |
+| [CHANGELOG.md](CHANGELOG.md)            | every change, from the commits                |
 
 ## Contributing
 
