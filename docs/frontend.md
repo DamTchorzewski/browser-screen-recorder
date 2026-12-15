@@ -1,43 +1,48 @@
 # Front end
 
-The visual system of FrameCraft: tokens, type, the one motif, and the rules that keep the UI quiet around the
-video. Tokens live in `src/styles/main.css`; their contrast is tested in `src/styles/tokens.test.ts`.
+The design brief is [DESIGN.md](../DESIGN.md) at the repository root: the "Studio Ember" palette, Geist and Geist Mono,
+the three-column studio and what to take from the owner's concept. This file records how the code carries it out.
 
-## Direction
+## Tokens
 
-An editing bench. The **light theme** is the cutting mat: cool grey with a faint 24 px grid and a major line every
-120 px, ink-blue text. The **dark theme** is the darkroom: Prussian night with a sodium **safelight** amber. The
-video is the subject; the chrome stays flat and low-contrast around it.
+All colours are CSS custom properties in [main.css](../src/styles/main.css), written in OKLCH with the hex value they
+come from in a comment, for a light (`:root`) and a dark (`.dark`) theme. Tailwind 4 reads them through `@theme`.
+[tokens.test.ts](../src/styles/tokens.test.ts) parses the file and checks every text pair at 4.5:1 and every UI pair at
+3:1 (WCAG 2.2 AA) in both themes.
 
-| Token                | Light     | Dark      | Use                                                  |
-| -------------------- | --------- | --------- | ---------------------------------------------------- |
-| `--background`       | `#e6ebef` | `#0e1726` | the mat                                              |
-| `--card`             | `#f6f8fa` | `#152238` | the rail, lists, panels                              |
-| `--foreground`       | `#17202b` | `#e8edf3` | text                                                 |
-| `--muted-foreground` | `#4a5868` | `#9fadc0` | secondary text                                       |
-| `--primary`          | `#e3a21a` | `#f2b33d` | the safelight: the main action of a screen           |
-| `--accent-text`      | `#7a4e00` | `#f2b33d` | amber used as text (links)                           |
-| `--record`           | `#c8102e` | `#ff5a6e` | recording only (the live indicator, the stop button) |
-| `--crop`             | `#17202b` | `#f2b33d` | crop marks                                           |
+| Token                    | Light     | Dark      | Use                                                 |
+| ------------------------ | --------- | --------- | --------------------------------------------------- |
+| `--background`           | `#F7F6F9` | `#0D0C11` | the page behind the panels                          |
+| `--card`                 | `#FFFFFF` | `#15141B` | panels: top bar, library, inspector, timeline       |
+| `--hover`                | `#E8E5EE` | `#26232F` | hover and highlighted menu items                    |
+| `--primary`              | `#C9304F` | `#FF5E7A` | the one main action, active controls, slider fill   |
+| `--accent`               | `#6D3FE0` | `#9B6BFF` | selection, keyframes, auto-zoom                     |
+| `--link`                 | primary   | primary   | text links                                          |
+| `--record`               | `#C41C2F` | `#FF3B4E` | recording state only                                |
+| `--success`, `--warning` | green     | amber     | ready and saved; low storage, unsupported codec     |
+| `--stage`                | tinted    | tinted    | the frame around the preview, with `--stage-shadow` |
+| `--track-audio`          | darker    | `#5EC8FF` | the waveform on the timeline                        |
 
-Red never means anything but "recording"; errors use `--destructive`.
+The signature gradient (`#FF7A59 → #FF5E7A → #9B6BFF`) is the `.bg-ember` utility. It is reserved for the logo, the
+Export button and the record ring, and always carries ink text (`#16131D`), which passes 4.5:1 on every stop.
 
 ## Type
 
-One family, **Archivo** (variable, weight and width axes, self-hosted through Fontsource). The width axis does the
-work a second family would: headings are expanded (`font-stretch: 118–125%`, like the edge print of film stock),
-body text is normal width, timecodes and sizes are condensed with tabular figures (`.font-timecode`). Sentence
-case everywhere; no all-caps labels.
+**Geist** for the interface and **Geist Mono** for timecodes, sizes and values (`.font-timecode`, tabular figures). Both
+are variable fonts, self-hosted through Fontsource; nothing loads from a third-party host.
 
-## The motif: crop marks
+## Layout
 
-`StageFrame` draws a framed area on the mat with crop marks at its corners. It frames the recording area, empty
-states and the preview, and nothing else, so it keeps its meaning: "this is the picture".
+- A floating top bar (`.panel`): logo, Projects and Presets, the Record pill in the middle, page actions on the right
+  (the editor teleports its status and Export button into `#topbar-actions`), the privacy note and the theme switch.
+- The editor is three columns from `xl` up: library (recordings, backdrops) / stage and timeline / inspector. Below
+  `xl` the library folds away; below `lg` everything stacks.
+- Radius: 8 px controls, 14 px panels, 20 px stage frame. The stage has an inner ring and a large soft shadow; panels
+  only a border.
 
 ## Rules
 
-- One primary (amber) action per screen. Secondary actions are outline or ghost buttons.
-- Motion only answers an action (a panel opens, a segment snaps) and runs only with
-  `prefers-reduced-motion: no-preference`.
-- Focus is a 2 px ring in `--ring` (ink in light, amber in dark), offset from the control.
-- Targets are at least 24 × 24 px; the rail links are 40 px tall (44 px on a phone).
+- One primary action per screen; secondary actions are outline or ghost buttons. Export is the only ember button.
+- Focus is a 2 px ring in `--ring`, offset from the control.
+- Nothing animates during recording; every transition is off under `prefers-reduced-motion`.
+- No gradient text, no glass, no neon glow (see "What not to copy" in DESIGN.md).
