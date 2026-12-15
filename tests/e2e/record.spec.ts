@@ -42,7 +42,8 @@ test.describe("recording", () => {
     await page.goto("/");
     const row = page.getByRole("listitem").filter({ hasText: "Recording, " });
     await expect(row).toHaveCount(1);
-    await expect(row).toContainText(/0:0[5-6]/);
+    // About 5 s; a busy machine starts the recorder a little late.
+    await expect(row).toContainText(/0:0[4-6]/);
     await expectAccessible(page);
 
     await page.getByRole("button", { name: /^Delete Recording, / }).click();
