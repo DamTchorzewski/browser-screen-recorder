@@ -17,15 +17,16 @@ Playwright in `tests/e2e/`, against the production build served by `vite preview
 Chromium runs with fake media devices (`--use-fake-device-for-media-stream`, `--use-fake-ui-for-media-stream`,
 `--auto-select-desktop-capture-source`), so recording works without a prompt or a camera.
 
-| File                     | Proves                                                                                                                                           |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `helpers.ts`             | `ROUTES`, `trackErrors(page)`, `blockExternalRequests(page)`, `recordClip(page)`                                                                 |
-| `smoke.spec.ts`          | every route answers 200 with one visible `<h1>`, no console error, no horizontal scroll, **no request to another host**; the skip link           |
-| `a11y.spec.ts`           | axe, WCAG 2.2 AA, light and dark, every route                                                                                                    |
-| `reduced-motion.spec.ts` | no running animation with `prefers-reduced-motion: reduce`                                                                                       |
-| `record.spec.ts`         | records 5 s of the fake screen, camera and microphone, reloads, plays it back, lists and deletes it (desktop only)                               |
-| `compositor.spec.ts`     | the inspector restyles the preview (pixels read back from the canvas), 9:16, the camera, blur and image backgrounds; the style survives a reload |
-| `theme.spec.ts`          | the theme switch applies at once and survives a reload                                                                                           |
+| File                     | Proves                                                                                                                                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `helpers.ts`             | `ROUTES`, `trackErrors(page)`, `blockExternalRequests(page)`, `recordClip(page)`                                                                                                        |
+| `smoke.spec.ts`          | every route answers 200 with one visible `<h1>`, no console error, no horizontal scroll, **no request to another host**; the skip link                                                  |
+| `a11y.spec.ts`           | axe, WCAG 2.2 AA, light and dark, every route                                                                                                                                           |
+| `reduced-motion.spec.ts` | no running animation with `prefers-reduced-motion: reduce`                                                                                                                              |
+| `record.spec.ts`         | records 5 s of the fake screen, camera and microphone, reloads, plays it back, lists and deletes it (desktop only)                                                                      |
+| `compositor.spec.ts`     | the inspector restyles the preview (pixels read back from the canvas), 9:16, the camera, blur and image backgrounds; the style survives a reload                                        |
+| `export.spec.ts`         | MP4 and WebM exports demuxed in Node with Mediabunny (size, frame count, duration, audio), played in the browser with the styled frame read back; a looping GIF; cancelling a 4K export |
+| `theme.spec.ts`          | the theme switch applies at once and survives a reload                                                                                                                                  |
 
 There is no `cookies.spec.ts`: the app sets no cookie and asks for no consent ([decisions.md](decisions.md)); the
 "no network" assertion in the smoke test replaces it.

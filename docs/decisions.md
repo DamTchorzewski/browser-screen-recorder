@@ -11,6 +11,7 @@ the date and the reason. A changed decision gets a new row; the old one says it 
 | [0002](adr/0002-track-the-cursor-from-the-video.md)    | Keep the cursor in the capture and track it from the frames | accepted |
 | [0003](adr/0003-store-recordings-as-chunks-in-opfs.md) | Store each recording as one-second chunk files in OPFS      | accepted |
 | [0004](adr/0004-one-pass-webgl2-compositor.md)         | Draw each frame in one WebGL2 pass; style lengths in points | accepted |
+| [0005](adr/0005-export-in-a-worker-to-opfs.md)         | Export frame by frame in a worker, streamed to OPFS         | accepted |
 
 ## Other decisions
 
