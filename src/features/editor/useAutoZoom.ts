@@ -40,7 +40,7 @@ export function useAutoZoom(
         const m = event.data;
         if (m.type === "progress") progress.value = m.done / m.total;
         else if (m.type === "done") resolve(m.track);
-        else reject(new Error(m.message));
+        else if (m.type === "error") reject(new Error(m.message));
       };
       w.onerror = (event) => {
         reject(new Error(event.message || "The analysis stopped."));

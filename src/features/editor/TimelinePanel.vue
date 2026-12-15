@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import {
   AudioLines,
+  EyeOff,
   Film,
+  Grid3x3,
+  Crosshair,
   Pause,
   Play,
   Redo2,
@@ -34,19 +37,29 @@ import {
   updateZoom,
   ZOOM_SCALES,
 } from "@/engine/timeline/edit";
+import { addBlur, BLUR_MODES, removeBlur, updateBlur, type BlurMode } from "@/engine/timeline/blur";
 import { mediaStore } from "@/features/projects/services";
 import { formatTimecode } from "@/lib/format";
 import type { Playback } from "./usePlayback";
 import type { AutoZoom } from "./useAutoZoom";
 import type { ProjectEdit } from "./useProjectEdit";
+import type { SmartBlur } from "./useSmartBlur";
 
-export type TimelineSelection = { kind: "segment" | "zoom"; id: string } | null;
+export type TimelineSelection = { kind: "segment" | "zoom" | "blur"; id: string } | null;
+
+/** Strength steps offered for a blur region. */
+const STRENGTHS = [
+  { value: 0.35, label: "Light" },
+  { value: 0.7, label: "Medium" },
+  { value: 1, label: "Strong" },
+] as const;
+const MODE_LABELS: Record<BlurMode, string> = { blur: "Blur", pixelate: "Pixelate" };
 
 /**
  * The timeline under the stage: transport, a ruler with the position slider, the recording as a filmstrip and its
  * sound as a waveform, and the playhead across them. The kept parts of the recording are segments on the
  * filmstrip: split them at the playhead, trim their edges, cut them out, change their speed. Zooms sit on their
- * own lane. Times on the timeline are times of the recording; cut parts stay visible, hatched, so they can be
+ * own lane, Smart Blur regions on theirs. Times on the timeline are times of the recording; cut parts stay visible, hatched, so they can be
  * brought back by trimming.
  */
 const props = defineProps<{
@@ -54,6 +67,7 @@ const props = defineProps<{
   playback: Playback;
   history: ProjectEdit;
   autoZoom: AutoZoom;
+  smartBlur: SmartBlur;
 }>();
 const selection = defineModel<TimelineSelection>("selection", { default: null });
 const { playing, time, duration } = props.playback;
@@ -88,6 +102,24 @@ const selectedSegment = computed(() =>
     ? edit.value?.segments.find((s) => s.id === selection.value?.id)
     : undefined,
 );
+const selectedBlur = computed(() =>
+  selection.value?.kind === "blur"
+    ? edit.value?.blurs.find((b) => b.id === selection.value?.id)
+    : undefined,
+);
+/** Blur regions may overlap in time: each gets a row of the lane, the first row that is free. */
+const blurRows = computed(() => {
+  const ends: number[] = [];
+  const rows = new Map<string, number>();
+  for (const b of edit.value?.blurs ?? []) {
+    let row = ends.findIndex((end) => end <= b.start + 1e-6);
+    if (row === -1) row = ends.length;
+    ends[row] = b.end;
+    rows.set(b.id, row);
+  }
+  return { rows, count: Math.max(1, ends.length) };
+});
+const blurLane = computed(() => `${blurRows.value.count * 1.75}rem`);
 const selectedZoom = computed(() =>
   selection.value?.kind === "zoom"
     ? edit.value?.zooms.find((z) => z.id === selection.value?.id)
@@ -106,11 +138,26 @@ function addZoomHere(): void {
     if (added) selection.value = { kind: "zoom", id: added.id };
   }
 }
+function addBlurHere(): void {
+  const e = edit.value;
+  if (!e) return;
+  const added = addBlur(e, time.value, duration.value);
+  if (props.history.apply(added.edit)) selection.value = { kind: "blur", id: added.id };
+}
+function blurPatch(patch: { mode?: BlurMode; strength?: number }): void {
+  const b = selectedBlur.value;
+  if (edit.value && b) props.history.apply(updateBlur(edit.value, b.id, patch, duration.value));
+}
 function removeSelected(): void {
   const e = edit.value;
   const sel = selection.value;
   if (!e || !sel) return;
-  const next = sel.kind === "segment" ? removeSegment(e, sel.id) : removeZoom(e, sel.id);
+  const next =
+    sel.kind === "segment"
+      ? removeSegment(e, sel.id)
+      : sel.kind === "zoom"
+        ? removeZoom(e, sel.id)
+        : removeBlur(e, sel.id);
   if (props.history.apply(next)) selection.value = null;
 }
 function speed(value: number): void {
@@ -263,7 +310,9 @@ function timeAt(event: PointerEvent): number {
 type Drag =
   | { kind: "trim"; id: string; edge: "start" | "end" }
   | { kind: "zoom-edge"; id: string; edge: "start" | "end" }
-  | { kind: "zoom-move"; id: string; grab: number; length: number };
+  | { kind: "zoom-move"; id: string; grab: number; length: number }
+  | { kind: "blur-edge"; id: string; edge: "start" | "end" }
+  | { kind: "blur-move"; id: string; grab: number; length: number };
 let drag: Drag | null = null;
 
 function startDrag(event: PointerEvent, next: Drag): void {
@@ -281,6 +330,32 @@ function moveDrag(event: PointerEvent): void {
     props.playback.seek(t);
   } else if (drag.kind === "zoom-edge") {
     props.history.apply(updateZoom(e, drag.id, { [drag.edge]: t }, duration.value), group);
+  } else if (drag.kind === "blur-edge") {
+    props.history.apply(updateBlur(e, drag.id, { [drag.edge]: t }, duration.value), group);
+  } else if (drag.kind === "blur-move") {
+    const length = drag.length;
+    const start = Math.min(duration.value - length, Math.max(0, t - drag.grab));
+    const id = drag.id;
+    const current = e.blurs.find((b) => b.id === id);
+    if (!current) return;
+    // Move the region and its path together, so a tracked box stays on what it follows.
+    const shift = start - current.start;
+    const moved = {
+      ...e,
+      blurs: e.blurs
+        .map((b) =>
+          b.id === id
+            ? {
+                ...b,
+                start,
+                end: start + length,
+                keys: b.keys.map((k) => ({ ...k, t: Math.max(0, k.t + shift) })),
+              }
+            : b,
+        )
+        .sort((a, c) => a.start - c.start),
+    };
+    props.history.apply(moved, group);
   } else {
     const id = drag.id;
     const index = e.zooms.findIndex((z) => z.id === id);
@@ -313,6 +388,17 @@ function nudgeTrim(event: KeyboardEvent, id: string, edge: "start" | "end"): voi
     if (e && s)
       props.history.apply(
         trimSegment(e, id, edge, s[edge] + delta, duration.value),
+        `key-${id}-${edge}`,
+      );
+  });
+}
+function nudgeBlur(event: KeyboardEvent, id: string, edge: "start" | "end"): void {
+  nudge(event, (delta) => {
+    const e = edit.value;
+    const b = e?.blurs.find((x) => x.id === id);
+    if (e && b)
+      props.history.apply(
+        updateBlur(e, id, { [edge]: b[edge] + delta }, duration.value),
         `key-${id}-${edge}`,
       );
   });
@@ -363,11 +449,13 @@ onKeyStroke(
   },
 );
 onKeyStroke(
-  (e) => !e.ctrlKey && !e.metaKey && !e.altKey && ["s", "z", "Delete", "Backspace"].includes(e.key),
+  (e) =>
+    !e.ctrlKey && !e.metaKey && !e.altKey && ["s", "z", "b", "Delete", "Backspace"].includes(e.key),
   (event) => {
     if (typing(event)) return;
     if (event.key === "s") split();
     else if (event.key === "z") addZoomHere();
+    else if (event.key === "b") addBlurHere();
     else if (selection.value) removeSelected();
     else return;
     event.preventDefault();
@@ -478,6 +566,9 @@ onKeyStroke(" ", (event) => {
         }}</span>
         <template v-else>Auto-zoom</template>
       </Button>
+      <Button variant="ghost" size="sm" aria-keyshortcuts="B" @click="addBlurHere">
+        <EyeOff aria-hidden="true" />Add blur
+      </Button>
 
       <template v-if="selectedSegment">
         <span class="mx-1 h-5 w-px bg-border" aria-hidden="true" />
@@ -533,6 +624,57 @@ onKeyStroke(" ", (event) => {
           <Trash2 aria-hidden="true" />Remove zoom
         </Button>
       </template>
+      <template v-else-if="selectedBlur">
+        <span class="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+        <div class="flex rounded-md bg-muted p-0.5" role="group" aria-label="Effect">
+          <button
+            v-for="m in BLUR_MODES"
+            :key="m"
+            type="button"
+            class="rounded-sm px-2 py-1 text-xs transition-colors hover:bg-hover aria-pressed:bg-card aria-pressed:font-semibold aria-pressed:shadow-xs"
+            :aria-pressed="selectedBlur.mode === m"
+            @click="blurPatch({ mode: m })"
+          >
+            <Grid3x3 v-if="m === 'pixelate'" class="mr-1 inline size-3" aria-hidden="true" />{{
+              MODE_LABELS[m]
+            }}
+          </button>
+        </div>
+        <div class="flex rounded-md bg-muted p-0.5" role="group" aria-label="Strength">
+          <button
+            v-for="s in STRENGTHS"
+            :key="s.value"
+            type="button"
+            class="rounded-sm px-2 py-1 text-xs transition-colors hover:bg-hover aria-pressed:bg-card aria-pressed:font-semibold aria-pressed:shadow-xs"
+            :aria-pressed="Math.abs(selectedBlur.strength - s.value) < 0.05"
+            @click="blurPatch({ strength: s.value })"
+          >
+            {{ s.label }}
+          </button>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          :disabled="smartBlur.running.value"
+          :aria-busy="smartBlur.running.value"
+          @click="smartBlur.track(selectedBlur.id)"
+        >
+          <Crosshair aria-hidden="true" />
+          <span v-if="smartBlur.running.value" class="font-timecode tabular-nums">{{
+            smartBlur.label.value
+          }}</span>
+          <template v-else>{{ selectedBlur.tracked ? "Follow again" : "Follow content" }}</template>
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          class="ml-auto"
+          aria-keyshortcuts="Delete"
+          @click="removeSelected"
+        >
+          <Trash2 aria-hidden="true" />Remove blur
+        </Button>
+      </template>
     </div>
 
     <p
@@ -542,9 +684,17 @@ onKeyStroke(" ", (event) => {
     >
       {{ autoZoom.message.value }}
     </p>
+    <p
+      v-if="smartBlur.message.value && !smartBlur.running.value"
+      class="-mt-1 text-xs text-muted-foreground"
+      role="status"
+    >
+      {{ smartBlur.message.value }}
+    </p>
 
     <div
-      class="grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[1.75rem_3rem_1.75rem_2.25rem] items-center gap-x-3 gap-y-1.5"
+      class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5"
+      :style="{ gridTemplateRows: `1.75rem 3rem 1.75rem ${blurLane} 2.25rem` }"
     >
       <!-- Ruler and position slider -->
       <span aria-hidden="true" />
@@ -577,7 +727,8 @@ onKeyStroke(" ", (event) => {
       </span>
       <div
         ref="lanes"
-        class="relative row-span-3 grid cursor-ew-resize touch-none grid-rows-[3rem_1.75rem_2.25rem] gap-1.5"
+        class="relative row-span-4 grid cursor-ew-resize touch-none gap-1.5"
+        :style="{ gridTemplateRows: `3rem 1.75rem ${blurLane} 2.25rem` }"
         @pointerdown="onDown"
         @pointermove="onMove"
         @pointerup="onUp"
@@ -718,6 +869,79 @@ onKeyStroke(" ", (event) => {
           </div>
         </div>
 
+        <!-- Smart Blur lane -->
+        <div class="relative rounded-md bg-secondary" :style="{ height: blurLane }">
+          <span
+            v-if="!edit?.blurs.length"
+            class="pointer-events-none absolute inset-0 flex items-center px-2 text-2xs text-muted-foreground"
+            >Press B or Add blur to hide something on screen</span
+          >
+          <div
+            v-for="(b, i) in edit?.blurs ?? []"
+            :key="b.id"
+            class="absolute h-7"
+            :style="{
+              left: `${pct(b.start)}%`,
+              width: `${pct(b.end - b.start)}%`,
+              top: `${(blurRows.rows.get(b.id) ?? 0) * 1.75}rem`,
+            }"
+          >
+            <button
+              type="button"
+              class="blur-region absolute inset-0 flex cursor-grab items-center justify-center gap-1 rounded-md text-2xs font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring active:cursor-grabbing aria-pressed:ring-2 aria-pressed:ring-foreground"
+              :aria-pressed="selection?.kind === 'blur' && selection.id === b.id"
+              :aria-label="`Blur ${i + 1}, ${MODE_LABELS[b.mode]}${b.tracked ? ', follows its content' : ''}, ${formatTimecode(b.start)} to ${formatTimecode(b.end)}`"
+              @click="selection = { kind: 'blur', id: b.id }"
+              @pointerdown="
+                startDrag($event, {
+                  kind: 'blur-move',
+                  id: b.id,
+                  grab: timeAt($event) - b.start,
+                  length: b.end - b.start,
+                })
+              "
+              @pointermove="moveDrag"
+              @pointerup="endDrag"
+              @pointercancel="endDrag"
+            >
+              <Crosshair v-if="b.tracked" class="size-3 shrink-0" aria-hidden="true" />
+              <span class="pointer-events-none truncate">{{ MODE_LABELS[b.mode] }}</span>
+            </button>
+            <span
+              role="slider"
+              tabindex="0"
+              class="handle handle-start"
+              :aria-label="`Start of blur ${i + 1}`"
+              :aria-valuemin="0"
+              :aria-valuemax="duration"
+              :aria-valuenow="Number(b.start.toFixed(2))"
+              :aria-valuetext="formatTimecode(b.start)"
+              @pointerdown="startDrag($event, { kind: 'blur-edge', id: b.id, edge: 'start' })"
+              @pointermove="moveDrag"
+              @pointerup="endDrag"
+              @pointercancel="endDrag"
+              @keydown="nudgeBlur($event, b.id, 'start')"
+              @keyup="history.endGroup()"
+            />
+            <span
+              role="slider"
+              tabindex="0"
+              class="handle handle-end"
+              :aria-label="`End of blur ${i + 1}`"
+              :aria-valuemin="0"
+              :aria-valuemax="duration"
+              :aria-valuenow="Number(b.end.toFixed(2))"
+              :aria-valuetext="formatTimecode(b.end)"
+              @pointerdown="startDrag($event, { kind: 'blur-edge', id: b.id, edge: 'end' })"
+              @pointermove="moveDrag"
+              @pointerup="endDrag"
+              @pointercancel="endDrag"
+              @keydown="nudgeBlur($event, b.id, 'end')"
+              @keyup="history.endGroup()"
+            />
+          </div>
+        </div>
+
         <div class="relative h-9 rounded-md bg-secondary">
           <canvas v-if="hasAudio" ref="wave" class="h-full w-full" aria-hidden="true" />
           <span
@@ -735,6 +959,9 @@ onKeyStroke(" ", (event) => {
       </div>
       <span class="flex items-center gap-2 text-xs text-muted-foreground">
         <ZoomIn class="size-3.5" aria-hidden="true" />Zoom
+      </span>
+      <span class="flex items-center gap-2 self-start pt-1.5 text-xs text-muted-foreground">
+        <EyeOff class="size-3.5" aria-hidden="true" />Blur
       </span>
       <span class="flex items-center gap-2 text-xs text-muted-foreground">
         <AudioLines class="size-3.5" aria-hidden="true" />Audio
@@ -840,6 +1067,13 @@ onKeyStroke(" ", (event) => {
 }
 .zoom {
   background: var(--accent);
+}
+/* Blur regions: the neutral track colour from DESIGN.md, hatched like frosted glass, with ink text. */
+.blur-region {
+  color: #16131d;
+  background:
+    repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.35) 0 2px, transparent 2px 6px),
+    var(--track-blur);
 }
 @media (prefers-reduced-motion: reduce) {
   .handle::before,
