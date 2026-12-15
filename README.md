@@ -41,7 +41,9 @@ Auto-zoom on clicks, a smooth cursor, blur that follows secrets, cuts of the qui
 - **Private and offline**: no account, no upload, no cookies, no analytics; install it as an app and it records
   without a connection ([docs/privacy.md](docs/privacy.md)).
 
-How it compares (checked on the products' sites on 2026-12-15; prices change):
+## How it compares
+
+Facts from the products' own sites, checked on 2026-12-15; prices change.
 
 |                        | FrameCraft          | Screen Studio            | Cap                                  | Loom                  |
 | ---------------------- | ------------------- | ------------------------ | ------------------------------------ | --------------------- |
@@ -54,26 +56,11 @@ FrameCraft finds the cursor in the pixels, because a web page cannot read the mo
 ([ADR 0002](docs/adr/0002-track-the-cursor-from-the-video.md)): it tracks the standard arrow; other shapes (a text
 caret, a hand) stay as recorded.
 
-## Quick start
-
-Open **[framecraft.damreboot.pl](https://framecraft.damreboot.pl)** in Chrome or Edge on a computer, or run it:
-
-```bash
-git clone https://github.com/DamTchorzewski/browser-screen-recorder && cd browser-screen-recorder
-pnpm install
-pnpm dev            # http://localhost:5173
-```
-
-Requirements: Node 22 (`.nvmrc`), pnpm 11 (`packageManager`). Recording needs a desktop browser; Chrome and Edge do
-everything, Firefox and Safari record and export without the sound of the screen.
-
 ## About
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshot-dark.png"><img src="docs/images/screenshot-light.png" alt="The FrameCraft studio: recordings, backdrops, Smart Blur and presets on the left, the styled stage zoomed on a form with the timeline and its two zooms below, and the frame, background and window settings on the right" width="900"></picture></p>
-
-FrameCraft is a local-first, open-source screen recorder and studio that runs in the browser. The video, every edit
-and every export stay on your machine: there is no account and no server, only static files
-([ADR 0001](docs/adr/0001-browser-only-vue-app.md)).
+FrameCraft (repository: `browser-screen-recorder`) is a local-first, open-source screen recorder and studio that
+runs in the browser. The video, every edit and every export stay on your machine: there is no account and no server,
+only static files ([ADR 0001](docs/adr/0001-browser-only-vue-app.md)).
 
 - **Local-first**: recordings live in the browser's private file storage (OPFS); nothing is sent anywhere, and every
   end-to-end test fails on a request to another host.
@@ -96,9 +83,20 @@ Code, comments, commits and `docs/` are in English; so is the UI.
 
 ## Screenshots
 
-| Light                                                              | Dark                                                             |
-| ------------------------------------------------------------------ | ---------------------------------------------------------------- |
-| ![The studio in the light theme](docs/images/screenshot-light.png) | ![The studio in the dark theme](docs/images/screenshot-dark.png) |
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshot-dark.png"><img src="docs/images/screenshot-light.png" alt="The FrameCraft studio: recordings, backdrops, Smart Blur and presets on the left, the styled stage zoomed on a form with the timeline and its two zooms below, and the frame, background and window settings on the right" width="900"></picture></p>
+
+## Quick start
+
+Open **[framecraft.damreboot.pl](https://framecraft.damreboot.pl)** in Chrome or Edge on a computer, or run it:
+
+```bash
+git clone https://github.com/DamTchorzewski/browser-screen-recorder && cd browser-screen-recorder
+pnpm install
+pnpm dev            # http://localhost:5173
+```
+
+Requirements: Node 22 (`.nvmrc`), pnpm 11 (`packageManager`). Recording needs a desktop browser; Chrome and Edge do
+everything, Firefox and Safari record and export without the sound of the screen.
 
 ## Scripts
 
@@ -139,15 +137,12 @@ scripts/        build, deploy, health, release, README media
 docs/           documentation and ADRs
 ```
 
-## Architecture
-
-How the app is built: [docs/architecture.md](docs/architecture.md); why, decision by decision:
-[docs/adr/](docs/adr/) (index in [docs/decisions.md](docs/decisions.md)).
-
 ## Branches and workflows
 
 Work happens on `<type>/<topic>` branches merged into `develop` by pull request, and `develop` is released into
-`main` (`reops/standards/git.md`, `workflows.md`, `release.md`). **Departures from the standards (and why):**
+`main` (`reops/standards/git.md`, `workflows.md`, `release.md`).
+
+**Departures from the standards (and why)**
 
 - `Permissions-Policy` allows `display-capture`, `camera` and `microphone` for `self`: recording is the product.
 - No cookies and no consent banner, so no `cookies.spec.ts`; every e2e test instead fails on a request to another
