@@ -71,9 +71,9 @@ const status = computed(() => {
 </script>
 
 <template>
-  <div class="mx-auto flex max-w-6xl flex-col gap-8">
+  <div class="mx-auto flex max-w-6xl flex-col gap-8 pt-4">
     <div class="flex flex-col gap-2">
-      <h1 class="font-expanded text-3xl md:text-4xl">Record</h1>
+      <h1 class="text-3xl md:text-4xl">Record</h1>
       <p v-if="!ready" class="max-w-[60ch] text-muted-foreground">
         This browser is missing a feature recording needs. Use a current Chrome, Edge or another
         Chromium browser on a computer.
@@ -82,8 +82,8 @@ const status = computed(() => {
 
     <p class="sr-only" role="status" aria-live="polite">{{ status }}</p>
 
-    <div v-if="ready" class="grid items-start gap-8 xl:grid-cols-[1fr_20rem]">
-      <section aria-label="Preview" class="flex flex-col gap-4 px-2 md:px-3">
+    <div v-if="ready" class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <section aria-label="Preview" class="flex flex-col gap-4">
         <StageFrame>
           <video
             v-show="capture"
@@ -107,7 +107,7 @@ const status = computed(() => {
             v-if="!capture"
             class="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-muted-foreground"
           >
-            <p class="font-expanded text-lg font-semibold text-foreground">
+            <p class="text-lg font-semibold text-foreground">
               {{ phase === "starting" ? "Waiting for your choice" : "The picture appears here" }}
             </p>
             <p class="max-w-[42ch]">
@@ -122,9 +122,7 @@ const status = computed(() => {
             v-if="phase === 'countdown'"
             class="absolute inset-0 grid place-items-center bg-background/70 backdrop-blur-sm"
           >
-            <span
-              class="font-expanded font-timecode text-[clamp(5rem,16vw,11rem)] leading-none font-bold"
-            >
+            <span class="font-timecode text-[clamp(5rem,16vw,11rem)] leading-none font-bold">
               {{ countdown }}
             </span>
           </div>
@@ -132,7 +130,7 @@ const status = computed(() => {
 
         <div
           v-if="live || phase === 'saving'"
-          class="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-card px-4 py-3"
+          class="panel flex flex-wrap items-center justify-between gap-4 px-4 py-3"
         >
           <div class="flex items-center gap-3">
             <span
@@ -168,7 +166,7 @@ const status = computed(() => {
         </div>
       </section>
 
-      <aside class="flex flex-col gap-6 rounded-lg border border-border bg-card p-5">
+      <aside class="panel flex flex-col gap-6 p-5">
         <RecorderSetup />
         <p v-if="error" role="alert" class="text-sm text-destructive">{{ error }}</p>
         <Button v-if="phase === 'countdown'" variant="outline" size="lg" @click="recorder.cancel()">
@@ -183,7 +181,7 @@ const status = computed(() => {
       </aside>
     </div>
 
-    <details class="group rounded-lg border border-border bg-card" :open="!ready">
+    <details class="panel group" :open="!ready">
       <summary class="cursor-pointer px-4 py-3 font-semibold">What this browser can do</summary>
       <ul class="divide-y divide-border border-t border-border">
         <li v-for="cap in capabilities" :key="cap.id" class="flex items-start gap-3 px-4 py-3">

@@ -35,10 +35,10 @@ async function remove(id: string): Promise<void> {
 </script>
 
 <template>
-  <div class="mx-auto flex max-w-5xl flex-col gap-10">
+  <div class="mx-auto flex max-w-6xl flex-col gap-8 pt-4">
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div class="flex flex-col gap-1">
-        <h1 class="font-expanded text-3xl md:text-4xl">Projects</h1>
+        <h1 class="text-3xl md:text-4xl">Projects</h1>
         <p v-if="storage" class="font-timecode text-sm text-muted-foreground">
           {{ formatBytes(storage.usage) }} used of {{ formatBytes(storage.quota) }} this browser
           allows
@@ -51,56 +51,65 @@ async function remove(id: string): Promise<void> {
 
     <section v-if="loaded && list?.length" aria-labelledby="list-title">
       <h2 id="list-title" class="sr-only">Your recordings</h2>
-      <ul class="flex flex-col divide-y divide-border border-y border-border">
+      <ul class="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-4 md:gap-5">
         <li
           v-for="project in list"
           :key="project.id"
-          class="group relative flex items-center gap-4 py-3 focus-within:bg-secondary/60 hover:bg-secondary/60 md:gap-6 md:px-2"
+          class="panel group relative flex flex-col gap-3 p-2 transition-colors focus-within:ring-2 focus-within:ring-ring hover:border-primary/50"
         >
-          <div
-            class="aspect-video w-28 shrink-0 overflow-hidden rounded-sm border border-border md:w-40"
-          >
-            <ThumbImage :blob="project.thumbnail" />
-          </div>
-          <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-            <RouterLink
-              :to="{ name: 'project', params: { id: project.id } }"
-              class="truncate font-semibold after:absolute after:inset-0 focus-visible:outline-none"
+          <div class="relative aspect-video overflow-hidden rounded-xl bg-stage">
+            <ThumbImage
+              :blob="project.thumbnail"
+              class="transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            />
+            <span
+              class="font-timecode absolute right-2 bottom-2 rounded-md bg-[#16131d]/80 px-1.5 py-0.5 text-xs text-white"
             >
-              {{ project.name }}
-            </RouterLink>
-            <p class="font-timecode text-sm text-muted-foreground">
               {{ formatTimecode(project.durationMs / 1000, 0) }}
-              <span aria-hidden="true">/</span>
-              {{ dateFormat.format(project.createdAt) }}
-              <span aria-hidden="true">/</span>
-              {{ formatBytes(project.sizeBytes) }}
-            </p>
-            <p v-if="project.status === 'interrupted'" class="text-sm text-accent-text">
-              Interrupted: saved up to the last second before the tab closed.
-            </p>
-            <p v-else-if="project.status === 'recording'" class="text-sm text-record">
-              Recording now
-            </p>
-          </div>
-          <DeleteProjectDialog :name="project.name" @confirm="remove(project.id)">
-            <Button
-              variant="ghost"
-              size="icon"
-              class="relative z-10"
-              :aria-label="`Delete ${project.name}`"
+            </span>
+            <span
+              v-if="project.status === 'recording'"
+              class="absolute top-2 left-2 inline-flex items-center gap-1.5 rounded-full bg-[#16131d]/80 px-2 py-0.5 text-xs font-medium text-white"
             >
-              <Trash2 aria-hidden="true" />
-            </Button>
-          </DeleteProjectDialog>
+              <span class="size-1.5 rounded-full bg-[#ff3b4e]" aria-hidden="true" />Recording now
+            </span>
+          </div>
+          <div class="flex items-start gap-2 px-1.5 pb-1.5">
+            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <RouterLink
+                :to="{ name: 'project', params: { id: project.id } }"
+                class="truncate font-semibold after:absolute after:inset-0 after:rounded-[inherit] focus-visible:outline-none"
+              >
+                {{ project.name }}
+              </RouterLink>
+              <p class="font-timecode truncate text-xs text-muted-foreground">
+                {{ dateFormat.format(project.createdAt) }}
+                <span aria-hidden="true">/</span>
+                {{ formatBytes(project.sizeBytes) }}
+              </p>
+              <p v-if="project.status === 'interrupted'" class="text-sm text-link">
+                Interrupted: saved up to the last second before the tab closed.
+              </p>
+            </div>
+            <DeleteProjectDialog :name="project.name" @confirm="remove(project.id)">
+              <Button
+                variant="ghost"
+                size="icon"
+                class="relative z-10 -mr-1 shrink-0"
+                :aria-label="`Delete ${project.name}`"
+              >
+                <Trash2 aria-hidden="true" />
+              </Button>
+            </DeleteProjectDialog>
+          </div>
         </li>
       </ul>
     </section>
 
-    <section v-else-if="loaded" aria-labelledby="empty-title" class="px-2 md:px-3">
+    <section v-else-if="loaded" aria-labelledby="empty-title">
       <StageFrame>
         <div class="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
-          <h2 id="empty-title" class="font-expanded text-xl md:text-2xl">Nothing recorded yet</h2>
+          <h2 id="empty-title" class="text-xl md:text-2xl">Nothing recorded yet</h2>
           <p class="max-w-[46ch] text-muted-foreground">
             Record a screen, a window or a tab. The video and every edit stay in this browser;
             nothing is uploaded.
