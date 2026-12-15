@@ -21,7 +21,12 @@ async function fakeDesktopWithCursor(page: Page): Promise<void> {
       { t: 4.0, x: 980, y: 520, click: true },
       { t: 9, x: 980, y: 520 },
     ];
-    let start = 0;
+    // The scene stands still until the test starts it, once the recorder is running: a slow machine
+    // takes seconds between sharing and recording, and the clicks must land inside the recording.
+    let start = Number.POSITIVE_INFINITY;
+    (window as unknown as { startScene: () => void }).startScene = () => {
+      start = performance.now();
+    };
     function cursorAt(t: number): { x: number; y: number } {
       for (let i = 1; i < stops.length; i++) {
         const a = stops[i - 1];
@@ -35,7 +40,7 @@ async function fakeDesktopWithCursor(page: Page): Promise<void> {
     }
     function draw(): void {
       if (!ctx) return;
-      const t = (performance.now() - start) / 1000;
+      const t = Math.max(0, (performance.now() - start) / 1000);
       ctx.fillStyle = "#eceef2";
       ctx.fillRect(0, 0, 1280, 720);
       ctx.fillStyle = "#ffffff";
@@ -78,7 +83,6 @@ async function fakeDesktopWithCursor(page: Page): Promise<void> {
       requestAnimationFrame(draw);
     }
     navigator.mediaDevices.getDisplayMedia = () => {
-      start = performance.now();
       draw();
       return Promise.resolve(canvas.captureStream(30));
     };
@@ -109,6 +113,11 @@ test.describe("auto-zoom", () => {
     }
     await page.getByRole("button", { name: "Choose what to share" }).click();
     await expect(page.getByRole("button", { name: "Stop and save" })).toBeEnabled();
+    // Let the first recorded frames arrive, then play the scene (clicks at 2 s and 4 s) to its end.
+    await page.waitForTimeout(500);
+    await page.evaluate(() => {
+      (window as unknown as { startScene: () => void }).startScene();
+    });
     await page.waitForTimeout(5500);
     await page.getByRole("button", { name: "Stop and save" }).click();
     await expect(page).toHaveURL(/\/projects\/[\w-]+$/);

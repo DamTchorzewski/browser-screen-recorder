@@ -26,6 +26,8 @@ export type CursorTrack = z.infer<typeof cursorTrackSchema>;
 const STILL = 1.5;
 /** Share of changed pixels around the cursor that reads as a click (a button lighting up, a menu opening). */
 const CLICK_CHANGE = 0.03;
+/** Seconds a lost cursor is taken to be where it was last seen, for clicks. */
+const HELD = 0.3;
 /** Two clicks closer than this are one. */
 const CLICK_GAP = 0.4;
 /** A gap in the points longer than this hides the cursor (it left the screen). */
@@ -42,15 +44,28 @@ export function detectClicks(
   height: number,
 ): [number, number, number][] {
   const clicks: [number, number, number][] = [];
+  // Where the cursor is in each frame. What a click does under the cursor (a button lights up, a menu
+  // opens) can hide it from the tracker for a frame or two: it is still where it was last seen.
+  let seen: TrackerFrame | null = null;
+  const at = frames.map((f) => {
+    if (f.x !== null && f.y !== null) seen = f;
+    else if (seen && f.t - seen.t > HELD) seen = null;
+    return seen ? { x: seen.x ?? 0, y: seen.y ?? 0 } : null;
+  });
+  // The cursor holds still at the change, or held still up to the frame before it and is already leaving
+  // (people click and move on at once). The click is where it held still.
+  const still = (a: { x: number; y: number } | null, b: { x: number; y: number } | null) =>
+    !!a && !!b && Math.hypot(a.x - b.x, a.y - b.y) <= STILL;
   for (let i = 1; i < frames.length; i++) {
     const f = frames[i];
     const p = frames[i - 1];
-    if (!f || !p || f.x === null || f.y === null || p.x === null || p.y === null) continue;
-    if (Math.hypot(f.x - p.x, f.y - p.y) > STILL) continue;
-    if (f.change < CLICK_CHANGE || p.change >= CLICK_CHANGE) continue;
+    if (!f || !p || f.change < CLICK_CHANGE || p.change >= CLICK_CHANGE) continue;
+    const pa = at[i - 1] ?? null;
+    const held = still(at[i] ?? null, pa) || still(pa, at[i - 2] ?? null) ? pa : null;
+    if (!held) continue;
     const last = clicks.at(-1);
     if (last && f.t - last[0] < CLICK_GAP) continue;
-    clicks.push([f.t, f.x / width, f.y / height]);
+    clicks.push([f.t, held.x / width, held.y / height]);
   }
   return clicks;
 }
