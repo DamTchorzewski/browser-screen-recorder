@@ -19,5 +19,5 @@ onBeforeUnmount(() => {
 
 <template>
   <img v-if="url" :src="url" alt="" class="h-full w-full object-cover" />
-  <div v-else class="bg-mat h-full w-full" />
+  <div v-else class="h-full w-full bg-stage" />
 </template>
