@@ -9,6 +9,7 @@ import {
   Play,
   Redo2,
   Scissors,
+  ScissorsLineDashed,
   SkipBack,
   SkipForward,
   Sparkles,
@@ -42,6 +43,7 @@ import { mediaStore } from "@/features/projects/services";
 import { formatTimecode } from "@/lib/format";
 import type { Playback } from "./usePlayback";
 import type { AutoZoom } from "./useAutoZoom";
+import type { QuietCut } from "./useQuietCut";
 import type { ProjectEdit } from "./useProjectEdit";
 import type { SmartBlur } from "./useSmartBlur";
 
@@ -67,6 +69,7 @@ const props = defineProps<{
   playback: Playback;
   history: ProjectEdit;
   autoZoom: AutoZoom;
+  quietCut: QuietCut;
   smartBlur: SmartBlur;
 }>();
 const selection = defineModel<TimelineSelection>("selection", { default: null });
@@ -566,6 +569,19 @@ onKeyStroke(" ", (event) => {
         }}</span>
         <template v-else>Auto-zoom</template>
       </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        :disabled="quietCut.running.value"
+        :aria-busy="quietCut.running.value"
+        @click="quietCut.run()"
+      >
+        <ScissorsLineDashed aria-hidden="true" />
+        <span v-if="quietCut.running.value" class="font-timecode tabular-nums">{{
+          quietCut.label.value
+        }}</span>
+        <template v-else>Cut quiet parts</template>
+      </Button>
       <Button variant="ghost" size="sm" aria-keyshortcuts="B" @click="addBlurHere">
         <EyeOff aria-hidden="true" />Add blur
       </Button>
@@ -683,6 +699,13 @@ onKeyStroke(" ", (event) => {
       role="status"
     >
       {{ autoZoom.message.value }}
+    </p>
+    <p
+      v-if="quietCut.message.value && !quietCut.running.value"
+      class="-mt-1 text-xs text-muted-foreground"
+      role="status"
+    >
+      {{ quietCut.message.value }}
     </p>
     <p
       v-if="smartBlur.message.value && !smartBlur.running.value"

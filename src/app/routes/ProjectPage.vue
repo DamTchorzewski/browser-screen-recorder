@@ -15,6 +15,7 @@ import { usePlayback } from "@/features/editor/usePlayback";
 import { updateZoom } from "@/engine/timeline/edit";
 import { useProjectEdit } from "@/features/editor/useProjectEdit";
 import { useAutoZoom } from "@/features/editor/useAutoZoom";
+import { useQuietCut } from "@/features/editor/useQuietCut";
 import { useSmartBlur } from "@/features/editor/useSmartBlur";
 import { addBlur, moveBlur, type BlurBox } from "@/engine/timeline/blur";
 import ExportDialog from "@/features/export/ExportDialog.vue";
@@ -69,6 +70,7 @@ async function hideText(): Promise<void> {
 }
 const { style, backgroundImage, addBackground, uploadError } = useProjectStyle(project);
 const autoZoom = useAutoZoom(project, style, history);
+const quietCut = useQuietCut(project, history);
 const hasCamera = computed(() => project.value?.tracks.some((t) => t.kind === "camera") ?? false);
 
 const name = ref("");
@@ -189,6 +191,7 @@ const size = computed(() => (project.value ? formatBytes(project.value.sizeBytes
           :playback="playback"
           :history="history"
           :auto-zoom="autoZoom"
+          :quiet-cut="quietCut"
           :smart-blur="smartBlur"
         />
       </div>
