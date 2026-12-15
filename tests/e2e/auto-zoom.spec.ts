@@ -49,8 +49,8 @@ async function fakeDesktopWithCursor(page: Page): Promise<void> {
       ctx.fillStyle = "#3c3f48";
       for (let row = 0; row < 18; row++)
         ctx.fillRect(110, 140 + row * 18, 200 + ((row * 97) % 300), 6);
-      // The two buttons; each lights up for a moment after its click.
-      const lit = (at: number) => t >= at && t < at + 0.3;
+      // A click turns its button on, and it stays on: one change per click, as with a checkbox.
+      const lit = (at: number) => t >= at;
       ctx.fillStyle = lit(2.0) ? "#3c78e6" : "#dde0e6";
       ctx.fillRect(380, 285, 110, 34);
       ctx.fillStyle = lit(4.0) ? "#3c78e6" : "#dde0e6";

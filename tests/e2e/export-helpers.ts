@@ -84,3 +84,24 @@ export async function playsInBrowser(
     [bytes, mime] as const,
   );
 }
+
+/** The exact length in seconds of the one recording in the browser, as the export reads it (the timecode on
+ * screen is rounded to tenths, and a busy machine records a little less than asked). */
+export async function recordedSeconds(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve, reject) => {
+        const open = indexedDB.open("framecraft");
+        open.onerror = () => {
+          reject(new Error("no database"));
+        };
+        open.onsuccess = () => {
+          const all = open.result.transaction("projects").objectStore("projects").getAll();
+          all.onsuccess = () => {
+            const [project] = all.result as { durationMs: number }[];
+            resolve((project?.durationMs ?? 0) / 1000);
+          };
+        };
+      }),
+  );
+}

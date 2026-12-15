@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { exportAs, playsInBrowser, probe } from "./export-helpers";
+import { exportAs, playsInBrowser, probe, recordedSeconds } from "./export-helpers";
 import { blockExternalRequests, recordClip, trackErrors } from "./helpers";
 
 test.describe("export", () => {
@@ -15,19 +15,14 @@ test.describe("export", () => {
     const errors = trackErrors(page);
     const network = blockExternalRequests(page, baseURL ?? "");
     await recordClip(page, { seconds: 2, camera: true });
-    const projectSeconds = Number(
-      (await page.getByText(/^\d:\d\d\.\d \/ \d:\d\d\.\d$/).textContent())
-        ?.split("/")[1]
-        ?.split(":")[1],
-    );
+    const projectSeconds = await recordedSeconds(page);
 
     const mp4 = await exportAs(page, { format: "MP4", size: "720p", fps: "30" });
     expect(mp4.name).toMatch(/^Recording, .+\.mp4$/);
     const m = await probe(mp4.path);
     expect(m.width).toBe(1280);
     expect(m.height).toBe(720);
-    // The timecode shows tenths, so the expected count is exact to about two frames.
-    expect(Math.abs(m.frames - projectSeconds * 30)).toBeLessThanOrEqual(2);
+    expect(Math.abs(m.frames - projectSeconds * 30)).toBeLessThanOrEqual(1);
     expect(Math.abs(m.duration - projectSeconds)).toBeLessThan(0.15);
     expect(m.audioCodec).not.toBeNull();
     const played = await playsInBrowser(page, mp4.path, "video/mp4");
@@ -57,10 +52,9 @@ test.describe("export", () => {
     const bytes = await readFile(gif.path);
     expect(bytes.subarray(0, 6).toString("latin1")).toBe("GIF89a");
     expect(bytes.toString("latin1")).toContain("NETSCAPE2.0");
-    // One graphic control extension per frame: about 10 frames per second of the clip.
+    // One graphic control extension per frame: 10 frames per second of the clip.
     const frames = bytes.toString("latin1").split("\x21\xf9\x04").length - 1;
-    expect(frames).toBeGreaterThanOrEqual(18);
-    expect(frames).toBeLessThanOrEqual(23);
+    expect(Math.abs(frames - (await recordedSeconds(page)) * 10)).toBeLessThanOrEqual(1);
 
     // A 4K 60 fps export is slow enough to cancel.
     await page.getByRole("button", { name: "Export", exact: true }).click();
