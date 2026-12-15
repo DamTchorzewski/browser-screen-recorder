@@ -101,8 +101,9 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
 
-      - name: Install Playwright (Chromium)
-        run: pnpm exec playwright install --with-deps chromium
+      # Chromium runs every spec; Firefox and WebKit run browsers.spec.ts (pages and capability notes).
+      - name: Install Playwright (Chromium, Firefox, WebKit)
+        run: pnpm exec playwright install --with-deps chromium firefox webkit
 
       # playwright.config.ts builds the app and serves it with `vite preview` (webServer).
       - name: Run e2e tests

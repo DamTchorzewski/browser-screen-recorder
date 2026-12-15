@@ -75,8 +75,8 @@ const status = computed(() => {
     <div class="flex flex-col gap-2">
       <h1 class="text-3xl md:text-4xl">Record</h1>
       <p v-if="!ready" class="max-w-[60ch] text-muted-foreground">
-        This browser is missing a feature recording needs. Use a current Chrome, Edge or another
-        Chromium browser on a computer.
+        This browser is missing a feature recording needs. Use a current Chrome, Edge, Firefox or
+        Safari on a computer.
       </p>
     </div>
 

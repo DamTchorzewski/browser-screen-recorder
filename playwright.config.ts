@@ -29,7 +29,18 @@ export default defineConfig({
       name: "desktop",
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
     },
-    { name: "mobile", use: { ...devices["Pixel 7"] } },
+    { name: "mobile", use: { ...devices["Pixel 7"] }, testIgnore: "browsers.spec.ts" },
+    // Firefox and Safari: the pages and the honest capability notes (browsers.spec.ts); no fake media there.
+    {
+      name: "firefox",
+      use: { ...devices["Desktop Firefox"], launchOptions: {}, permissions: [] },
+      testMatch: "browsers.spec.ts",
+    },
+    {
+      name: "webkit",
+      use: { ...devices["Desktop Safari"], launchOptions: {}, permissions: [] },
+      testMatch: "browsers.spec.ts",
+    },
   ],
   webServer: {
     command: `pnpm build && pnpm preview`,

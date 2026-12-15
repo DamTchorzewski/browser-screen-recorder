@@ -1,6 +1,13 @@
 /** One browser feature FrameCraft relies on, and what is lost without it. */
 export interface Capability {
-  id: "display-capture" | "media-recorder" | "opfs" | "webcodecs" | "webgl2" | "indexeddb";
+  id:
+    | "display-capture"
+    | "screen-audio"
+    | "media-recorder"
+    | "opfs"
+    | "webcodecs"
+    | "webgl2"
+    | "indexeddb";
   label: string;
   /** What the user cannot do when the feature is missing. */
   without: string;
@@ -11,7 +18,7 @@ export interface Capability {
 /** The parts of `window` the probe reads; a plain object in tests. */
 export interface CapabilityEnv {
   navigator?: {
-    mediaDevices?: { getDisplayMedia?: unknown };
+    mediaDevices?: { getDisplayMedia?: unknown; getSupportedConstraints?: () => object };
     storage?: { getDirectory?: unknown };
   };
   MediaRecorder?: unknown;
@@ -22,7 +29,11 @@ export interface CapabilityEnv {
   hasWebGL2?: () => boolean;
 }
 
-/** Probes the features without asking for any permission. */
+/**
+ * Probes the features without asking for any permission. Chromium is the full target of v1.0; Firefox and
+ * Safari record and export too, without the sound of the screen (they share none) and, in older versions,
+ * without WebCodecs (no export or analysis).
+ */
 export function probeCapabilities(env: CapabilityEnv): Capability[] {
   const nav = env.navigator;
   return [
@@ -32,6 +43,17 @@ export function probeCapabilities(env: CapabilityEnv): Capability[] {
       without: "Recording a screen, window or tab is not possible in this browser.",
       required: true,
       available: typeof nav?.mediaDevices?.getDisplayMedia === "function",
+    },
+    {
+      id: "screen-audio",
+      label: "Sound from the screen",
+      without:
+        "This browser shares no sound with the screen (Firefox, Safari): only the microphone is recorded.",
+      required: false,
+      // Chromium is the browser that shares tab and system sound; it is also the one that knows this constraint.
+      available:
+        typeof nav?.mediaDevices?.getDisplayMedia === "function" &&
+        "suppressLocalAudioPlayback" in (nav.mediaDevices.getSupportedConstraints?.() ?? {}),
     },
     {
       id: "media-recorder",
@@ -57,7 +79,8 @@ export function probeCapabilities(env: CapabilityEnv): Capability[] {
     {
       id: "webcodecs",
       label: "Hardware video encoding",
-      without: "Export falls back to a slower software encoder.",
+      without:
+        "Recordings are saved and play back, but export, Auto-zoom, Smart Blur tracking and Cut quiet parts need WebCodecs: use a current Chrome, Edge, Firefox or Safari.",
       required: false,
       available: typeof env.VideoEncoder === "function" && typeof env.VideoDecoder === "function",
     },
