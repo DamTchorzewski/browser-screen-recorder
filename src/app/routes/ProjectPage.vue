@@ -9,6 +9,7 @@ import { useLiveQuery } from "@/composables/useLiveQuery";
 import DeleteProjectDialog from "@/features/projects/DeleteProjectDialog.vue";
 import StudioPreview from "@/features/editor/StudioPreview.vue";
 import StyleInspector from "@/features/editor/StyleInspector.vue";
+import ExportDialog from "@/features/export/ExportDialog.vue";
 import { useProjectStyle } from "@/features/editor/useProjectStyle";
 import { projects } from "@/features/projects/services";
 import { formatBytes } from "@/lib/format";
@@ -76,9 +77,12 @@ const size = computed(() => (project.value ? formatBytes(project.value.sizeBytes
             {{ nameError }}
           </p>
         </form>
-        <DeleteProjectDialog :name="project.name" @confirm="remove">
-          <Button variant="outline"><Trash2 aria-hidden="true" />Delete</Button>
-        </DeleteProjectDialog>
+        <div class="flex items-center gap-2">
+          <DeleteProjectDialog :name="project.name" @confirm="remove">
+            <Button variant="outline"><Trash2 aria-hidden="true" />Delete</Button>
+          </DeleteProjectDialog>
+          <ExportDialog v-if="style" :project="project" :style-value="style" />
+        </div>
       </div>
       <p v-if="project.status === 'interrupted'" class="text-accent-text">
         This recording was interrupted. It plays up to the last second that was saved.
