@@ -6,6 +6,7 @@ import type { Project } from "@/db/schema";
 import { Compositor, type TrackFrame } from "@/engine/compositor/compositor";
 import { outputSize, type Size } from "@/engine/compositor/layout";
 import type { ProjectStyle } from "@/engine/compositor/style";
+import { zoomAt, zoomView, type Zoom } from "@/engine/timeline/edit";
 import { mediaStore } from "@/features/projects/services";
 import type { Playback } from "./usePlayback";
 
@@ -18,7 +19,56 @@ const props = defineProps<{
   styleValue: ProjectStyle;
   backgroundImage: { source: ImageBitmap; size: Size } | null;
   playback: Playback;
+  /** A zoom being aimed: the stage shows the whole frame and the zoom's view as a frame to drag. */
+  aim?: Zoom | null;
 }>();
+const emit = defineEmits<{
+  /** The new focus of the aimed zoom, as fractions of the frame; `done` at the end of a drag. */
+  aim: [x: number, y: number, done: boolean];
+}>();
+
+const aimView = computed(() => (props.aim ? zoomView(props.aim) : null));
+let aiming: { dx: number; dy: number } | null = null;
+function aimFrom(event: PointerEvent): { x: number; y: number } | null {
+  const box = (event.currentTarget as HTMLElement).parentElement?.getBoundingClientRect();
+  if (!box) return null;
+  return { x: (event.clientX - box.left) / box.width, y: (event.clientY - box.top) / box.height };
+}
+function onAimDown(event: PointerEvent): void {
+  const p = aimFrom(event);
+  if (!p || !props.aim) return;
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  aiming = { dx: props.aim.x - p.x, dy: props.aim.y - p.y };
+}
+function onAimMove(event: PointerEvent): void {
+  const p = aimFrom(event);
+  if (!p || !aiming) return;
+  emit("aim", p.x + aiming.dx, p.y + aiming.dy, false);
+}
+function onAimUp(): void {
+  if (!aiming || !props.aim) return;
+  aiming = null;
+  emit("aim", props.aim.x, props.aim.y, true);
+}
+/** Arrow keys move the aimed view by 2 % of the frame (10 % with Shift). */
+function onAimKey(event: KeyboardEvent): void {
+  if (!props.aim) return;
+  const step = event.shiftKey ? 0.1 : 0.02;
+  const moves: Record<string, [number, number]> = {
+    ArrowLeft: [-step, 0],
+    ArrowRight: [step, 0],
+    ArrowUp: [0, -step],
+    ArrowDown: [0, step],
+  };
+  const move = moves[event.key];
+  if (!move) return;
+  event.preventDefault();
+  // Start from the view's centre, so a focus pushed against an edge moves at once.
+  const v = zoomView(props.aim);
+  const x = Math.min(1, Math.max(0, v.x + v.width / 2 + move[0]));
+  const y = Math.min(1, Math.max(0, v.y + v.height / 2 + move[1]));
+  emit("aim", x, y, true);
+}
 
 const screenUrl = ref<string | null>(null);
 const cameraUrl = ref<string | null>(null);
@@ -89,6 +139,10 @@ function draw(): void {
     style: props.styleValue,
     screen: track(screen.value, screenTrack.value),
     camera: cameraUrl.value ? track(camera.value, cameraTrack.value) : null,
+    zoom:
+      props.playback.edit.value && !props.aim
+        ? zoomAt(props.playback.edit.value, time.value)
+        : undefined,
   });
   frames.value += 1;
 }
@@ -108,10 +162,10 @@ function requestDraw(): void {
 function loop(): void {
   const s = screen.value;
   if (!s || s.paused) return;
+  // Smoother than timeupdate (4 per second) for the timeline's playhead; also skips cuts and sets the speed.
+  props.playback.follow();
   syncCamera();
   draw();
-  // Smoother than timeupdate (4 per second) for the timeline's playhead.
-  time.value = Math.min(s.currentTime, duration.value || s.currentTime);
   if ("requestVideoFrameCallback" in s) s.requestVideoFrameCallback(loop);
   else requestAnimationFrame(loop);
 }
@@ -139,6 +193,10 @@ onMounted(() => {
 useResizeObserver(stage, fitCanvas);
 watch(ratio, fitCanvas);
 watch(() => props.styleValue, requestDraw, { deep: true });
+// A changed cut or zoom, or a seek while paused, shows at once.
+watch([props.playback.edit, time, () => props.aim], () => {
+  if (!playing.value) requestDraw();
+});
 watch(
   () => props.backgroundImage,
   (image) => {
@@ -164,6 +222,7 @@ function syncCamera(force = false): void {
   if (!s || !c) return;
   const target = s.currentTime - (cameraTrack.value?.offsetMs ?? 0) / 1000;
   if (force || Math.abs(c.currentTime - target) > 0.15) c.currentTime = Math.max(0, target);
+  if (c.playbackRate !== s.playbackRate) c.playbackRate = s.playbackRate;
 }
 
 function onPlay(): void {
@@ -209,6 +268,35 @@ function onTime(): void {
             :data-frames="frames"
             @click="playback.toggle()"
           />
+          <div
+            v-if="aimView && !missing && !failure"
+            class="absolute inset-0 bg-[#16131d]/25"
+            aria-hidden="true"
+          />
+          <button
+            v-if="aimView && aim && !missing && !failure"
+            type="button"
+            class="absolute cursor-move touch-none rounded-md border-2 border-accent bg-accent/10 shadow-[0_0_0_9999px_rgb(22_19_29/0.35)] outline-none focus-visible:ring-4 focus-visible:ring-ring"
+            :style="{
+              left: `${aimView.x * 100}%`,
+              top: `${aimView.y * 100}%`,
+              width: `${aimView.width * 100}%`,
+              height: `${aimView.height * 100}%`,
+            }"
+            :aria-label="`Zoom view, ${aim.scale}×. Drag or use the arrow keys to aim it.`"
+            data-testid="zoom-aim"
+            @pointerdown="onAimDown"
+            @pointermove="onAimMove"
+            @pointerup="onAimUp"
+            @pointercancel="onAimUp"
+            @keydown="onAimKey"
+          >
+            <span
+              class="font-timecode absolute top-1 left-1 rounded-sm bg-accent px-1 text-2xs font-semibold text-accent-foreground"
+              aria-hidden="true"
+              >{{ aim.scale }}×</span
+            >
+          </button>
         </StageFrame>
       </div>
       <!-- Hidden decoders: they feed the compositor and play the sound. -->

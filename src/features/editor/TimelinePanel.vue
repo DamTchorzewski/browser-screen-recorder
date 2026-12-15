@@ -1,20 +1,120 @@
 <script setup lang="ts">
-import { AudioLines, Film, Pause, Play, SkipBack, SkipForward, Video } from "@lucide/vue";
+import {
+  AudioLines,
+  Film,
+  Pause,
+  Play,
+  Redo2,
+  Scissors,
+  SkipBack,
+  SkipForward,
+  Trash2,
+  Undo2,
+  Video,
+  ZoomIn,
+} from "@lucide/vue";
 import { onKeyStroke, useResizeObserver } from "@vueuse/core";
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { Button } from "@/components/ui/button";
 import type { Project } from "@/db/schema";
 import { trackOverview } from "@/engine/codec/overview";
+import {
+  addZoom,
+  lastSegment,
+  outputDuration,
+  playableFrom,
+  removeSegment,
+  removeZoom,
+  setSpeed,
+  sourceToOutput,
+  SPEEDS,
+  splitAt,
+  trimSegment,
+  updateZoom,
+  ZOOM_SCALES,
+} from "@/engine/timeline/edit";
 import { mediaStore } from "@/features/projects/services";
 import { formatTimecode } from "@/lib/format";
 import type { Playback } from "./usePlayback";
+import type { ProjectEdit } from "./useProjectEdit";
+
+export type TimelineSelection = { kind: "segment" | "zoom"; id: string } | null;
 
 /**
  * The timeline under the stage: transport, a ruler with the position slider, the recording as a filmstrip and its
- * sound as a waveform, and the playhead across them. Editing (cuts, speed, zoom keyframes) lands here in M4.
+ * sound as a waveform, and the playhead across them. The kept parts of the recording are segments on the
+ * filmstrip: split them at the playhead, trim their edges, cut them out, change their speed. Zooms sit on their
+ * own lane. Times on the timeline are times of the recording; cut parts stay visible, hatched, so they can be
+ * brought back by trimming.
  */
-const props = defineProps<{ project: Project; playback: Playback }>();
+const props = defineProps<{ project: Project; playback: Playback; history: ProjectEdit }>();
+const selection = defineModel<TimelineSelection>("selection", { default: null });
 const { playing, time, duration } = props.playback;
+const edit = props.history.edit;
+
+const edited = computed(() => (edit.value ? outputDuration(edit.value) : duration.value));
+/** The playhead in the edited video; inside a cut, where playback would continue. */
+const shownTime = computed(() => {
+  const e = edit.value;
+  if (!e) return time.value;
+  const next = playableFrom(e, time.value);
+  return sourceToOutput(e, next?.source ?? lastSegment(e).end) ?? 0;
+});
+const pct = (t: number) => (duration.value ? (t / duration.value) * 100 : 0);
+
+/** The parts of the recording that are cut out, for the hatching. */
+const cuts = computed(() => {
+  const e = edit.value;
+  if (!e) return [];
+  const out: { start: number; end: number }[] = [];
+  let at = 0;
+  for (const s of e.segments) {
+    if (s.start > at + 1e-6) out.push({ start: at, end: s.start });
+    at = s.end;
+  }
+  if (duration.value > at + 1e-6) out.push({ start: at, end: duration.value });
+  return out;
+});
+
+const selectedSegment = computed(() =>
+  selection.value?.kind === "segment"
+    ? edit.value?.segments.find((s) => s.id === selection.value?.id)
+    : undefined,
+);
+const selectedZoom = computed(() =>
+  selection.value?.kind === "zoom"
+    ? edit.value?.zooms.find((z) => z.id === selection.value?.id)
+    : undefined,
+);
+
+function split(): void {
+  if (edit.value) props.history.apply(splitAt(edit.value, time.value));
+}
+function addZoomHere(): void {
+  const e = edit.value;
+  if (!e) return;
+  const next = addZoom(e, time.value, duration.value);
+  if (props.history.apply(next)) {
+    const added = next.zooms.find((z) => !e.zooms.some((old) => old.id === z.id));
+    if (added) selection.value = { kind: "zoom", id: added.id };
+  }
+}
+function removeSelected(): void {
+  const e = edit.value;
+  const sel = selection.value;
+  if (!e || !sel) return;
+  const next = sel.kind === "segment" ? removeSegment(e, sel.id) : removeZoom(e, sel.id);
+  if (props.history.apply(next)) selection.value = null;
+}
+function speed(value: number): void {
+  const s = selectedSegment.value;
+  if (edit.value && s) props.history.apply(setSpeed(edit.value, s.id, value));
+}
+function zoomLevel(value: number): void {
+  const z = selectedZoom.value;
+  if (edit.value && z)
+    props.history.apply(updateZoom(edit.value, z.id, { scale: value }, duration.value));
+}
 
 const lanes = ref<HTMLElement | null>(null);
 const film = ref<HTMLCanvasElement | null>(null);
@@ -129,9 +229,11 @@ function seekAt(event: PointerEvent): void {
   props.playback.seek(((event.clientX - rect.left) / rect.width) * duration.value);
 }
 function onDown(event: PointerEvent): void {
+  seekAt(event);
+  // A press on a segment selects it with its own click: capturing the pointer here would swallow that click.
+  if ((event.target as HTMLElement).closest("button, [role=slider]")) return;
   dragging = true;
   (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-  seekAt(event);
 }
 function onMove(event: PointerEvent): void {
   if (dragging) seekAt(event);
@@ -139,6 +241,125 @@ function onMove(event: PointerEvent): void {
 function onUp(): void {
   dragging = false;
 }
+
+/** The recording time under a pointer on the lanes. */
+function timeAt(event: PointerEvent): number {
+  const el = lanes.value;
+  if (!el || !duration.value) return 0;
+  const rect = el.getBoundingClientRect();
+  return Math.min(
+    duration.value,
+    Math.max(0, ((event.clientX - rect.left) / rect.width) * duration.value),
+  );
+}
+
+type Drag =
+  | { kind: "trim"; id: string; edge: "start" | "end" }
+  | { kind: "zoom-edge"; id: string; edge: "start" | "end" }
+  | { kind: "zoom-move"; id: string; grab: number; length: number };
+let drag: Drag | null = null;
+
+function startDrag(event: PointerEvent, next: Drag): void {
+  event.stopPropagation();
+  drag = next;
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+}
+function moveDrag(event: PointerEvent): void {
+  const e = edit.value;
+  if (!drag || !e) return;
+  const t = timeAt(event);
+  const group = `${drag.kind}-${drag.id}`;
+  if (drag.kind === "trim") {
+    props.history.apply(trimSegment(e, drag.id, drag.edge, t, duration.value), group);
+    props.playback.seek(t);
+  } else if (drag.kind === "zoom-edge") {
+    props.history.apply(updateZoom(e, drag.id, { [drag.edge]: t }, duration.value), group);
+  } else {
+    const id = drag.id;
+    const index = e.zooms.findIndex((z) => z.id === id);
+    const lo = e.zooms[index - 1]?.end ?? 0;
+    const hi = (e.zooms[index + 1]?.start ?? duration.value) - drag.length;
+    const start = Math.min(hi, Math.max(lo, t - drag.grab));
+    props.history.apply(
+      updateZoom(e, drag.id, { start, end: start + drag.length }, duration.value),
+      group,
+    );
+  }
+}
+function endDrag(): void {
+  drag = null;
+  props.history.endGroup();
+}
+
+/** Arrow keys on a handle move it by a tenth of a second (a second with Shift). */
+function nudge(event: KeyboardEvent, apply: (delta: number) => void): void {
+  const step = event.shiftKey ? 1 : 0.1;
+  if (event.key === "ArrowLeft") apply(-step);
+  else if (event.key === "ArrowRight") apply(step);
+  else return;
+  event.preventDefault();
+}
+function nudgeTrim(event: KeyboardEvent, id: string, edge: "start" | "end"): void {
+  nudge(event, (delta) => {
+    const e = edit.value;
+    const s = e?.segments.find((x) => x.id === id);
+    if (e && s)
+      props.history.apply(
+        trimSegment(e, id, edge, s[edge] + delta, duration.value),
+        `key-${id}-${edge}`,
+      );
+  });
+}
+function nudgeZoom(event: KeyboardEvent, id: string, edge: "start" | "end"): void {
+  nudge(event, (delta) => {
+    const e = edit.value;
+    const z = e?.zooms.find((x) => x.id === id);
+    if (e && z)
+      props.history.apply(
+        updateZoom(e, id, { [edge]: z[edge] + delta }, duration.value),
+        `key-${id}-${edge}`,
+      );
+  });
+}
+
+/** Not while typing in a field or using a control that owns these keys. */
+function typing(event: KeyboardEvent): boolean {
+  const target = event.target as HTMLElement | null;
+  return !!target?.closest("input, textarea, select, [contenteditable=true]");
+}
+onKeyStroke(
+  (e) => (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z",
+  (event) => {
+    if (typing(event)) return;
+    event.preventDefault();
+    if (event.shiftKey) props.history.redo();
+    else props.history.undo();
+  },
+);
+onKeyStroke(
+  (e) => (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y",
+  (event) => {
+    if (typing(event)) return;
+    event.preventDefault();
+    props.history.redo();
+  },
+);
+onKeyStroke(
+  (e) => !e.ctrlKey && !e.metaKey && !e.altKey && ["s", "z", "Delete", "Backspace"].includes(e.key),
+  (event) => {
+    if (typing(event)) return;
+    if (event.key === "s") split();
+    else if (event.key === "z") addZoomHere();
+    else if (selection.value) removeSelected();
+    else return;
+    event.preventDefault();
+  },
+);
+
+onKeyStroke("Escape", (event) => {
+  if (!selection.value || typing(event) || document.querySelector("[role=dialog]")) return;
+  selection.value = null;
+});
 
 /** Space plays and pauses unless a control has the focus (a button, a slider, the name field). */
 onKeyStroke(" ", (event) => {
@@ -189,13 +410,102 @@ onKeyStroke(" ", (event) => {
         </Button>
       </div>
       <span class="font-timecode ml-auto text-sm sm:ml-0">
-        {{ formatTimecode(time) }}
-        <span class="text-muted-foreground">/ {{ formatTimecode(duration) }}</span>
+        {{ formatTimecode(shownTime) }}
+        <span class="text-muted-foreground">/ {{ formatTimecode(edited) }}</span>
       </span>
     </div>
 
     <div
-      class="grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[1.75rem_3rem_2.25rem] items-center gap-x-3 gap-y-1.5"
+      class="flex flex-wrap items-center gap-1 border-y border-border py-1.5"
+      role="toolbar"
+      aria-label="Edit"
+    >
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Undo"
+        aria-keyshortcuts="Control+Z"
+        :disabled="!history.canUndo.value"
+        @click="history.undo()"
+      >
+        <Undo2 aria-hidden="true" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Redo"
+        aria-keyshortcuts="Control+Shift+Z"
+        :disabled="!history.canRedo.value"
+        @click="history.redo()"
+      >
+        <Redo2 aria-hidden="true" />
+      </Button>
+      <span class="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+      <Button variant="ghost" size="sm" aria-keyshortcuts="S" @click="split">
+        <Scissors aria-hidden="true" />Split
+      </Button>
+      <Button variant="ghost" size="sm" aria-keyshortcuts="Z" @click="addZoomHere">
+        <ZoomIn aria-hidden="true" />Add zoom
+      </Button>
+
+      <template v-if="selectedSegment">
+        <span class="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+        <span id="speed-label" class="px-1 text-xs text-muted-foreground">Speed</span>
+        <div class="flex rounded-md bg-muted p-0.5" role="group" aria-labelledby="speed-label">
+          <button
+            v-for="v in SPEEDS"
+            :key="v"
+            type="button"
+            class="font-timecode rounded-sm px-2 py-1 text-xs transition-colors hover:bg-hover aria-pressed:bg-card aria-pressed:font-semibold aria-pressed:shadow-xs"
+            :aria-pressed="selectedSegment.speed === v"
+            @click="speed(v)"
+          >
+            {{ v }}×
+          </button>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          class="ml-auto"
+          aria-keyshortcuts="Delete"
+          :disabled="(edit?.segments.length ?? 0) < 2"
+          @click="removeSelected"
+        >
+          <Trash2 aria-hidden="true" />Cut out
+        </Button>
+      </template>
+      <template v-else-if="selectedZoom">
+        <span class="mx-1 h-5 w-px bg-border" aria-hidden="true" />
+        <span id="zoom-label" class="px-1 text-xs text-muted-foreground">Zoom</span>
+        <div class="flex rounded-md bg-muted p-0.5" role="group" aria-labelledby="zoom-label">
+          <button
+            v-for="v in ZOOM_SCALES"
+            :key="v"
+            type="button"
+            class="font-timecode rounded-sm px-2 py-1 text-xs transition-colors hover:bg-hover aria-pressed:bg-card aria-pressed:font-semibold aria-pressed:shadow-xs"
+            :aria-pressed="selectedZoom.scale === v"
+            @click="zoomLevel(v)"
+          >
+            {{ v }}×
+          </button>
+        </div>
+        <span class="hidden text-xs text-muted-foreground xl:inline">
+          Drag the frame on the stage to aim it.
+        </span>
+        <Button
+          variant="ghost"
+          size="sm"
+          class="ml-auto"
+          aria-keyshortcuts="Delete"
+          @click="removeSelected"
+        >
+          <Trash2 aria-hidden="true" />Remove zoom
+        </Button>
+      </template>
+    </div>
+
+    <div
+      class="grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[1.75rem_3rem_1.75rem_2.25rem] items-center gap-x-3 gap-y-1.5"
     >
       <!-- Ruler and position slider -->
       <span aria-hidden="true" />
@@ -228,17 +538,145 @@ onKeyStroke(" ", (event) => {
       </span>
       <div
         ref="lanes"
-        class="relative row-span-2 grid cursor-ew-resize touch-none grid-rows-[3rem_2.25rem] gap-1.5"
+        class="relative row-span-3 grid cursor-ew-resize touch-none grid-rows-[3rem_1.75rem_2.25rem] gap-1.5"
         @pointerdown="onDown"
         @pointermove="onMove"
         @pointerup="onUp"
         @pointercancel="onUp"
       >
-        <canvas
-          ref="film"
-          class="h-12 w-full rounded-md ring-2 ring-primary/60 ring-inset"
-          aria-hidden="true"
-        />
+        <div class="relative h-12">
+          <canvas ref="film" class="h-12 w-full rounded-md" aria-hidden="true" />
+          <!-- Cut parts: hatched over the filmstrip -->
+          <span
+            v-for="c in cuts"
+            :key="`cut-${c.start}`"
+            class="cut pointer-events-none absolute inset-y-0"
+            :style="{ left: `${pct(c.start)}%`, width: `${pct(c.end - c.start)}%` }"
+            aria-hidden="true"
+          />
+          <!-- Kept segments -->
+          <div
+            v-for="(s, i) in edit?.segments ?? []"
+            :key="s.id"
+            class="group/seg absolute inset-y-0"
+            :style="{ left: `${pct(s.start)}%`, width: `${pct(s.end - s.start)}%` }"
+          >
+            <button
+              type="button"
+              class="absolute inset-0 rounded-md ring-2 ring-primary/50 transition-shadow outline-none ring-inset hover:ring-primary focus-visible:ring-[3px] focus-visible:ring-ring aria-pressed:ring-[3px] aria-pressed:ring-primary"
+              :aria-pressed="selection?.kind === 'segment' && selection.id === s.id"
+              :aria-label="`Segment ${i + 1}, ${formatTimecode(s.start)} to ${formatTimecode(s.end)}, ${s.speed}×`"
+              @click="selection = { kind: 'segment', id: s.id }"
+            />
+            <span
+              v-if="s.speed !== 1"
+              class="font-timecode pointer-events-none absolute top-1 left-1.5 rounded-sm bg-[#16131d]/80 px-1 text-2xs text-white"
+              aria-hidden="true"
+              >{{ s.speed }}×</span
+            >
+            <span
+              role="slider"
+              tabindex="0"
+              class="handle handle-start"
+              :aria-label="`Start of segment ${i + 1}`"
+              :aria-valuemin="0"
+              :aria-valuemax="duration"
+              :aria-valuenow="Number(s.start.toFixed(2))"
+              :aria-valuetext="formatTimecode(s.start)"
+              @pointerdown="startDrag($event, { kind: 'trim', id: s.id, edge: 'start' })"
+              @pointermove="moveDrag"
+              @pointerup="endDrag"
+              @pointercancel="endDrag"
+              @keydown="nudgeTrim($event, s.id, 'start')"
+              @keyup="history.endGroup()"
+            />
+            <span
+              role="slider"
+              tabindex="0"
+              class="handle handle-end"
+              :aria-label="`End of segment ${i + 1}`"
+              :aria-valuemin="0"
+              :aria-valuemax="duration"
+              :aria-valuenow="Number(s.end.toFixed(2))"
+              :aria-valuetext="formatTimecode(s.end)"
+              @pointerdown="startDrag($event, { kind: 'trim', id: s.id, edge: 'end' })"
+              @pointermove="moveDrag"
+              @pointerup="endDrag"
+              @pointercancel="endDrag"
+              @keydown="nudgeTrim($event, s.id, 'end')"
+              @keyup="history.endGroup()"
+            />
+          </div>
+        </div>
+
+        <!-- Zoom lane -->
+        <div class="relative h-7 rounded-md bg-secondary">
+          <span
+            v-if="!edit?.zooms.length"
+            class="pointer-events-none absolute inset-0 flex items-center px-2 text-2xs text-muted-foreground"
+            >Press Z or Add zoom to zoom in at the playhead</span
+          >
+          <div
+            v-for="(z, i) in edit?.zooms ?? []"
+            :key="z.id"
+            class="absolute inset-y-0"
+            :style="{ left: `${pct(z.start)}%`, width: `${pct(z.end - z.start)}%` }"
+          >
+            <button
+              type="button"
+              class="zoom absolute inset-0 flex cursor-grab items-center justify-center rounded-md text-2xs font-semibold text-accent-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring active:cursor-grabbing aria-pressed:ring-2 aria-pressed:ring-foreground"
+              :aria-pressed="selection?.kind === 'zoom' && selection.id === z.id"
+              :aria-label="`Zoom ${i + 1}, ${z.scale}×, ${formatTimecode(z.start)} to ${formatTimecode(z.end)}`"
+              @click="selection = { kind: 'zoom', id: z.id }"
+              @pointerdown="
+                startDrag($event, {
+                  kind: 'zoom-move',
+                  id: z.id,
+                  grab: timeAt($event) - z.start,
+                  length: z.end - z.start,
+                })
+              "
+              @pointermove="moveDrag"
+              @pointerup="endDrag"
+              @pointercancel="endDrag"
+            >
+              <span class="font-timecode pointer-events-none truncate px-2">{{ z.scale }}×</span>
+            </button>
+            <span
+              role="slider"
+              tabindex="0"
+              class="handle handle-start"
+              :aria-label="`Start of zoom ${i + 1}`"
+              :aria-valuemin="0"
+              :aria-valuemax="duration"
+              :aria-valuenow="Number(z.start.toFixed(2))"
+              :aria-valuetext="formatTimecode(z.start)"
+              @pointerdown="startDrag($event, { kind: 'zoom-edge', id: z.id, edge: 'start' })"
+              @pointermove="moveDrag"
+              @pointerup="endDrag"
+              @pointercancel="endDrag"
+              @keydown="nudgeZoom($event, z.id, 'start')"
+              @keyup="history.endGroup()"
+            />
+            <span
+              role="slider"
+              tabindex="0"
+              class="handle handle-end"
+              :aria-label="`End of zoom ${i + 1}`"
+              :aria-valuemin="0"
+              :aria-valuemax="duration"
+              :aria-valuenow="Number(z.end.toFixed(2))"
+              :aria-valuetext="formatTimecode(z.end)"
+              @pointerdown="startDrag($event, { kind: 'zoom-edge', id: z.id, edge: 'end' })"
+              @pointermove="moveDrag"
+              @pointerup="endDrag"
+              @pointercancel="endDrag"
+              @keydown="nudgeZoom($event, z.id, 'end')"
+              @keyup="history.endGroup()"
+            />
+          </div>
+        </div>
+
         <div class="relative h-9 rounded-md bg-secondary">
           <canvas v-if="hasAudio" ref="wave" class="h-full w-full" aria-hidden="true" />
           <span
@@ -254,6 +692,9 @@ onKeyStroke(" ", (event) => {
           aria-hidden="true"
         />
       </div>
+      <span class="flex items-center gap-2 text-xs text-muted-foreground">
+        <ZoomIn class="size-3.5" aria-hidden="true" />Zoom
+      </span>
       <span class="flex items-center gap-2 text-xs text-muted-foreground">
         <AudioLines class="size-3.5" aria-hidden="true" />Audio
       </span>
@@ -285,5 +726,77 @@ onKeyStroke(" ", (event) => {
 }
 .scrubber:focus-visible {
   outline-offset: 4px;
+}
+/* Cut parts of the recording: dimmed and hatched, still visible so a trim can bring them back. */
+.cut {
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      color-mix(in oklch, var(--foreground) 22%, transparent) 0 2px,
+      transparent 2px 7px
+    ),
+    color-mix(in oklch, var(--card) 72%, transparent);
+}
+/* Trim handles: a 24 px target centred on each edge of a segment or zoom, drawn as a narrow grip. */
+.handle {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  width: 24px;
+  cursor: ew-resize;
+  touch-action: none;
+  outline: none;
+}
+.handle-start {
+  left: -12px;
+}
+.handle-end {
+  right: -12px;
+}
+.handle::before,
+.handle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+.handle::before {
+  top: 1px;
+  bottom: 1px;
+  width: 8px;
+  border-radius: 3px;
+  background: var(--primary);
+}
+.handle::after {
+  top: 32%;
+  bottom: 32%;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--primary-foreground);
+}
+*:hover > .handle::before,
+*:hover > .handle::after,
+.handle:focus-visible::before,
+.handle:focus-visible::after,
+[aria-pressed="true"] ~ .handle::before,
+[aria-pressed="true"] ~ .handle::after {
+  opacity: 1;
+}
+.handle:focus-visible::before {
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 4px var(--ring);
+}
+.zoom {
+  background: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .handle::before,
+  .handle::after {
+    transition: none;
+  }
 }
 </style>

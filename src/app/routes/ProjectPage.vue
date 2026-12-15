@@ -10,8 +10,10 @@ import DeleteProjectDialog from "@/features/projects/DeleteProjectDialog.vue";
 import StudioPreview from "@/features/editor/StudioPreview.vue";
 import LibraryPanel from "@/features/editor/LibraryPanel.vue";
 import StyleInspector from "@/features/editor/StyleInspector.vue";
-import TimelinePanel from "@/features/editor/TimelinePanel.vue";
+import TimelinePanel, { type TimelineSelection } from "@/features/editor/TimelinePanel.vue";
 import { usePlayback } from "@/features/editor/usePlayback";
+import { updateZoom } from "@/engine/timeline/edit";
+import { useProjectEdit } from "@/features/editor/useProjectEdit";
 import ExportDialog from "@/features/export/ExportDialog.vue";
 import { useProjectStyle } from "@/features/editor/useProjectStyle";
 import { projects } from "@/features/projects/services";
@@ -23,7 +25,21 @@ const { data: project, loaded } = useLiveQuery(() => projects.get(props.id), [()
 
 const { data: assets } = useLiveQuery(() => projects.listAssets());
 const { data: recordings } = useLiveQuery(() => projects.list());
-const playback = usePlayback(project);
+const history = useProjectEdit(project);
+const playback = usePlayback(project, history.edit);
+const selection = ref<TimelineSelection>(null);
+const aimed = computed(() =>
+  selection.value?.kind === "zoom"
+    ? (history.edit.value?.zooms.find((z) => z.id === selection.value?.id) ?? null)
+    : null,
+);
+function aim(x: number, y: number, done: boolean): void {
+  const e = history.edit.value;
+  const z = aimed.value;
+  if (!e || !z) return;
+  history.apply(updateZoom(e, z.id, { x, y }, playback.duration.value), `aim-${z.id}`);
+  if (done) history.endGroup();
+}
 const { style, backgroundImage, addBackground, uploadError } = useProjectStyle(project);
 const hasCamera = computed(() => project.value?.tracks.some((t) => t.kind === "camera") ?? false);
 
@@ -57,7 +73,7 @@ const size = computed(() => (project.value ? formatBytes(project.value.sizeBytes
 
 <template>
   <template v-if="project">
-    <Teleport v-if="style" to="#topbar-actions" defer>
+    <Teleport v-if="style && history.edit.value" to="#topbar-actions" defer>
       <span
         class="hidden items-center gap-2 rounded-full bg-secondary px-3 py-1 text-xs font-medium md:flex"
         role="status"
@@ -69,7 +85,7 @@ const size = computed(() => (project.value ? formatBytes(project.value.sizeBytes
         />
         {{ project.status === "interrupted" ? "Interrupted" : "Ready" }}
       </span>
-      <ExportDialog :project="project" :style-value="style" />
+      <ExportDialog :project="project" :style-value="style" :edit="history.edit.value" />
     </Teleport>
 
     <h1 class="sr-only">{{ project.name }}</h1>
@@ -130,8 +146,15 @@ const size = computed(() => (project.value ? formatBytes(project.value.sizeBytes
           :style-value="style"
           :background-image="backgroundImage"
           :playback="playback"
+          :aim="aimed"
+          @aim="aim"
         />
-        <TimelinePanel :project="project" :playback="playback" />
+        <TimelinePanel
+          v-model:selection="selection"
+          :project="project"
+          :playback="playback"
+          :history="history"
+        />
       </div>
 
       <aside
