@@ -9,3 +9,5 @@ tests/fixtures
 .claude
 .scratch
 .impeccable
+# Written by pnpm presets:schema
+public/schemas/

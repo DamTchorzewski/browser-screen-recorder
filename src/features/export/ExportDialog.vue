@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { Download, Film, Image as ImageIcon, Play } from "@lucide/vue";
-import { useLocalStorage } from "@vueuse/core";
 import { canEncodeVideo } from "mediabunny";
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,7 +20,6 @@ import {
   defaultExportSettings,
   estimateBytes,
   EXPORT_FORMATS,
-  exportSettingsSchema,
   exportSize,
   GIF_FRAME_RATES,
   GIF_RESOLUTIONS,
@@ -34,16 +32,12 @@ import type { ProjectStyle } from "@/engine/compositor/style";
 import { outputDuration, type Edit } from "@/engine/timeline/edit";
 import { formatBytes, formatTimecode } from "@/lib/format";
 import { download, useExport } from "./useExport";
+import { useExportSettings } from "./useExportSettings";
 
 const props = defineProps<{ project: Project; styleValue: ProjectStyle; edit: Edit }>();
 
 const open = ref(false);
-const stored = useLocalStorage<ExportSettings>("framecraft:export", defaultExportSettings());
-// A stored value from an older version (or edited by hand) falls back to the defaults.
-const settings = ref<ExportSettings>(
-  exportSettingsSchema.safeParse(stored.value).data ?? defaultExportSettings(),
-);
-watch(settings, (v) => (stored.value = v), { deep: true });
+const settings = useExportSettings();
 
 const { state, progress, result, error, startedAt, start, cancel, reset } = useExport();
 const av1Supported = ref(false);
