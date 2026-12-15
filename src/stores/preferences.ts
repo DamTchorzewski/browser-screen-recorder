@@ -16,7 +16,17 @@ export const usePreferencesStore = defineStore("preferences", () => {
   const dark = computed(() => isDark(theme.value, systemDark.value));
 
   watchEffect(() => {
-    document.documentElement.classList.toggle("dark", dark.value);
+    const root = document.documentElement;
+    if (root.classList.contains("dark") === dark.value) return;
+    // Switch without transitions: colours that fade over 150 ms would show a mix of both themes, which
+    // looks like a flash and fails contrast checks taken mid-way.
+    root.classList.add("theme-switching");
+    root.classList.toggle("dark", dark.value);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        root.classList.remove("theme-switching");
+      });
+    });
   });
 
   return { theme, dark };

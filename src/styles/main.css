@@ -161,6 +161,13 @@
   }
 }
 
+/* Set for two frames while the theme changes (src/stores/preferences.ts): colours switch at once. */
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
