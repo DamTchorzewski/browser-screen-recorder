@@ -8,8 +8,8 @@ What works, what waits, what is missing, per milestone of [plan.md](plan.md). As
 | M1        | `feat/recorder`           | merged      | screen, camera, mic → OPFS chunks; projects; raw playback       |
 | M2        | `feat/compositor`         | merged      | WebGL2 compositor, inspector; 60 fps on a mid laptop unproven   |
 | M3        | `feat/export`             | merged      | MP4 (H.264/AV1 + AAC), WebM (VP9 + Opus), GIF; progress, cancel |
-| Design    | `feat/design-system`      | in review   | Studio Ember tokens, Geist, three-column studio, timeline look  |
-| M4        | `feat/timeline-editor`    | not started |                                                                 |
+| Design    | `feat/design-system`      | merged      | Studio Ember tokens, Geist, three-column studio, timeline look  |
+| M4        | `feat/timeline-editor`    | in review   | split, trim, cut, speed, eased zooms aimed on the stage, undo   |
 | M5        | `feat/auto-zoom`          | not started |                                                                 |
 | M6        | `feat/smart-blur-presets` | not started |                                                                 |
 | M7        | `chore/launch`            | not started |                                                                 |

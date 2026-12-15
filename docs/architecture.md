@@ -35,7 +35,8 @@ recording session, the setup form) and `features/projects/` (the repository). Si
 style schema, the layout math, the WebGL2 renderer, [ADR 0004](adr/0004-one-pass-webgl2-compositor.md)) and
 `features/editor/` (the preview, the inspector, the style state). Since M3: `engine/codec/` (export settings, the
 export job, the GIF writer) and `features/export/` (the worker, the dialog,
-[ADR 0005](adr/0005-export-in-a-worker-to-opfs.md)).
+[ADR 0005](adr/0005-export-in-a-worker-to-opfs.md)). Since M4: `engine/timeline/` (the edit model and audio
+retiming, [ADR 0006](adr/0006-cut-as-segments-of-source-time.md)).
 
 ## Recording
 
@@ -56,6 +57,14 @@ export job, the GIF writer) and `features/export/` (the worker, the dialog,
 2. `computeLayout` turns a style and the sizes into rectangles; `Compositor.render` draws them in one shader pass.
 3. The editor keeps the style in memory, redraws on the next animation frame after an edit, and saves 300 ms after
    the last change.
+
+## Editing
+
+1. A project's `edit` holds the kept segments (source start, end, speed) and the zooms; `parseEdit` falls back to
+   the whole recording and repairs overlaps.
+2. `useProjectEdit` keeps the edit with an undo stack of snapshots and saves 300 ms after the last change.
+3. The preview plays the source video and, on every frame, jumps over cuts, sets the segment's speed and passes the
+   zoom (`zoomAt`) to the compositor. The export maps each output frame to its source time and retimes the sound.
 
 ## Rules
 

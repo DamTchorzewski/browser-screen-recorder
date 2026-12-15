@@ -46,3 +46,6 @@ are variable fonts, self-hosted through Fontsource; nothing loads from a third-p
 - Focus is a 2 px ring in `--ring`, offset from the control.
 - Nothing animates during recording; every transition is off under `prefers-reduced-motion`.
 - No gradient text, no glass, no neon glow (see "What not to copy" in DESIGN.md).
+- The editor works from the keyboard: Space plays, S splits at the playhead, Z adds a zoom, Delete removes the
+  selection, Ctrl+Z and Ctrl+Shift+Z undo and redo, Escape clears the selection; trim handles move with the arrow
+  keys (Shift for a second). Every target, trim handles included, is at least 24 px (WCAG 2.5.8).
