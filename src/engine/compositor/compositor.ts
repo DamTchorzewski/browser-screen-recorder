@@ -1,6 +1,7 @@
 import { cameraCrop, computeLayout, fitCover, type FrameLayout, type Size } from "./layout";
 import { FRAGMENT_SHADER, VERTEX_SHADER } from "./shaders";
 import type { ProjectStyle } from "./style";
+import { zoomView, type ZoomState } from "../timeline/edit";
 
 /** Anything WebGL can upload as a texture: a playing video, a decoded VideoFrame, an ImageBitmap. */
 export type FrameSource = TexImageSource;
@@ -19,12 +20,15 @@ export interface FrameInput {
   style: ProjectStyle;
   screen: TrackFrame | null;
   camera: TrackFrame | null;
+  /** The zoom at this moment; no zoom when missing. */
+  zoom?: ZoomState;
 }
 
 export class CompositorError extends Error {}
 
 const UNIFORMS = [
   "u_output",
+  "u_view",
   "u_bgKind",
   "u_from",
   "u_to",
@@ -205,6 +209,14 @@ export class Compositor {
     gl.viewport(0, 0, output.width, output.height);
     gl.useProgram(this.program);
     gl.uniform2f(u.u_output, output.width, output.height);
+    const view = zoomView(input.zoom ?? { scale: 1, x: 0.5, y: 0.5 });
+    gl.uniform4f(
+      u.u_view,
+      view.x * output.width,
+      view.y * output.height,
+      view.width * output.width,
+      view.height * output.height,
+    );
 
     if (input.screen?.source) this.upload(0, this.textures.screen, input.screen.source, true);
     gl.uniform1i(u.u_hasScreen, input.screen ? 1 : 0);

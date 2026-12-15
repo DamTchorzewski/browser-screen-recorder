@@ -1,5 +1,6 @@
 import type { Asset, FrameCraftDb, Project, TrackInfo } from "@/db/schema";
 import { styleSchema, type ProjectStyle } from "@/engine/compositor/style";
+import { editSchema, type Edit } from "@/engine/timeline/edit";
 import type { MediaStore } from "@/engine/storage/media-store";
 
 const nameFormatter = new Intl.DateTimeFormat("en", {
@@ -72,6 +73,11 @@ export class ProjectRepository {
   /** Saves the look of a project. Throws on a style that does not validate (a bug, never user input). */
   async setStyle(id: string, style: ProjectStyle): Promise<void> {
     await this.db.projects.update(id, { style: styleSchema.parse(style), updatedAt: this.now() });
+  }
+
+  /** Saves the cut of a project. Throws on an edit that does not validate (a bug, never user input). */
+  async setEdit(id: string, edit: Edit): Promise<void> {
+    await this.db.projects.update(id, { edit: editSchema.parse(edit), updatedAt: this.now() });
   }
 
   async remove(id: string): Promise<void> {
