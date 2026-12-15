@@ -67,6 +67,9 @@ retiming, [ADR 0006](adr/0006-cut-as-segments-of-source-time.md)). Since M6: `en
 2. `useProjectEdit` keeps the edit with an undo stack of snapshots and saves 300 ms after the last change.
 3. The preview plays the source video and, on every frame, jumps over cuts, sets the segment's speed and passes the
    zoom (`zoomAt`) to the compositor. The export maps each output frame to its source time and retimes the sound.
+4. Cut quiet parts decodes the screen once more in `analysis.worker.ts` (`analyseActivity`: motion at 320 px wide
+   and loudness, every 0.2 s), finds the still and silent stretches (`findQuietSpans`) and cuts them out of the
+   kept segments as one undo step (`withQuietCut`, ADR 0009).
 
 ## Auto-zoom and the cursor
 
@@ -75,6 +78,8 @@ retiming, [ADR 0006](adr/0006-cut-as-segments-of-source-time.md)). Since M6: `en
 2. `suggestZooms` groups the clicks into zooms; they join the edit as one undo step (ADR 0007).
 3. With a track, `CursorFrames` gives the compositor the smoothed cursor, the box to paint the recorded one out
    of and the click ring for every frame, in the preview and the export alike; the style's `cursor` switches them.
+   With `hideIdle` the drawn cursor is left out after 1.5 s at rest (`restingFor`) and comes back on a move or a
+   click; the arrow is the shape tracked, other shapes stay as recorded.
 
 ## Smart Blur and presets
 
@@ -106,3 +111,18 @@ retiming, [ADR 0006](adr/0006-cut-as-segments-of-source-time.md)). Since M6: `en
 
 `firebase.json` is the one source of the response headers (CSP, `Permissions-Policy`, caching, the SPA rewrite).
 `vite preview` reads the same file (`vite.config.ts`), so the e2e tests run under the production CSP.
+
+## Offline and updates
+
+`vite-plugin-pwa` (Workbox, `generateSW`) precaches the whole build, about 2.8 MB, and serves the app shell for
+every navigation, so the app opens and records without a connection after one visit. `UpdatePrompt.vue` registers
+the worker and, when a new build is waiting, offers Reload instead of taking over: a recording or an export is
+never reloaded away. `sw.js` and the HTML are `no-cache` (firebase.json), hashed assets are cached for a year.
+`dist/version.json` (`version`, `commit`) is not precached: the post-deploy check reads it from the network.
+
+## Browsers
+
+Chromium (Chrome, Edge) is the full target. `lib/capabilities.ts` probes each feature without a prompt and the
+record page lists what is missing and what that costs: Firefox and Safari share no sound with the screen (the
+switch is off, with the reason), and a browser without WebCodecs keeps and plays recordings but cannot export or
+analyse them (the export dialog says so). `browsers.spec.ts` runs every page in Firefox and WebKit.

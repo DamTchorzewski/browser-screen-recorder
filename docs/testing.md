@@ -18,7 +18,8 @@ provided by `fake-indexeddb` (`src/test-setup.ts`).
 ## End-to-end tests: `pnpm test:e2e`
 
 Playwright in `tests/e2e/`, against the production build served by `vite preview` with the production headers
-(CSP and `Permissions-Policy` from `firebase.json`). Two projects: `desktop` (1440 × 900) and `mobile` (Pixel 7).
+(CSP and `Permissions-Policy` from `firebase.json`). Four projects: `desktop` (1440 × 900) and `mobile` (Pixel 7) run the specs (mobile skips `browsers.spec.ts`); `firefox` and `webkit` run
+`browsers.spec.ts`. The service worker is blocked except in `pwa.spec.ts`.
 Chromium runs with fake media devices (`--use-fake-device-for-media-stream`, `--use-fake-ui-for-media-stream`,
 `--auto-select-desktop-capture-source`), so recording works without a prompt or a camera.
 
@@ -34,10 +35,25 @@ Chromium runs with fake media devices (`--use-fake-device-for-media-stream`, `--
 | `auto-zoom.spec.ts`      | a canvas desktop with a real arrow is recorded, Auto-zoom finds its two clicks and adds two zooms in one undo step; axe                                                                               |
 | `smart-blur.spec.ts`     | a canvas desktop with a sliding e-mail address is recorded; a blur box is placed on it, Follow content keeps it on the address at 2, 3 and 3.8 s and the text is gone from the preview; pixelate; axe |
 | `presets.spec.ts`        | an invalid preset file is refused with the field named; a valid one is listed, downloaded byte-equal as JSON and deleted; Shorts applied in the editor sets 9:16 and the export; Save this look; axe  |
+| `quiet-cut.spec.ts`      | a canvas desktop that stands still for four seconds is recorded; Cut quiet parts cuts one part of 2.4-4.6 s in one undo step, finds nothing new on a second run; axe                                  |
+| `pwa.spec.ts`            | the manifest and its icons; after one visit the app reloads offline and opens `/record` and `/presets` from the service worker; axe                                                                   |
+| `browsers.spec.ts`       | in Firefox and WebKit (and desktop Chromium): every route without errors or outside requests; the record page says what the browser lacks (screen sound, screen capture)                              |
 | `export.spec.ts`         | MP4 and WebM exports demuxed in Node with Mediabunny (size, frame count, duration, audio), played in the browser with the styled frame read back; a looping GIF; cancelling a 4K export               |
 | `theme.spec.ts`          | the theme switch applies at once and survives a reload                                                                                                                                                |
 
 There is no `cookies.spec.ts`: the app sets no cookie and asks for no consent ([decisions.md](decisions.md)); the
 "no network" assertion in the smoke test replaces it.
 
-The first run needs the browser: `pnpm exec playwright install chromium`.
+The first run needs the browsers: `pnpm exec playwright install chromium firefox webkit`.
+
+## Performance
+
+Measured on 2026-12-15 against the production build (`pnpm preview`), a 1080p recording:
+
+| Machine                                    | Preview                      | 1080p60 export (render + encode) |
+| ------------------------------------------ | ---------------------------- | -------------------------------- |
+| desktop, RTX 5070 Ti, Chrome (ANGLE D3D11) | at the display rate (165 Hz) | 219 frames/s, 3.6× real time     |
+| no GPU (SwiftShader, software WebGL)       | n/a                          | 8 frames/s                       |
+
+The compositor needs a GPU: every laptop GPU of the last years runs WebGL2 in hardware; on software WebGL export
+still finishes, slowly. Size budget: `scripts/postbuild.mjs` (whole build 8 MB, entry JS 350 kB).
