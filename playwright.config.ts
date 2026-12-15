@@ -20,6 +20,9 @@ export default defineConfig({
     trace: "retain-on-failure",
     launchOptions: { args: FAKE_MEDIA },
     permissions: ["camera", "microphone"],
+    // The service worker is tested on its own (pwa.spec.ts); elsewhere it would only add its "ready offline"
+    // note on top of the page and serve cached builds between runs.
+    serviceWorkers: "block",
   },
   projects: [
     {
