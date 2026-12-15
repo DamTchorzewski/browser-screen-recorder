@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { Clapperboard, FolderOpen, Palette, ShieldCheck } from "@lucide/vue";
-import { RouterLink, RouterView } from "vue-router";
+import { FolderOpen, Palette, ShieldCheck } from "@lucide/vue";
+import { RouterLink, RouterView, useRoute } from "vue-router";
 import BrandMark from "@/components/BrandMark.vue";
 import ThemeSwitch from "@/components/ThemeSwitch.vue";
 
+const route = useRoute();
 const nav = [
   { to: "/", label: "Projects", icon: FolderOpen },
-  { to: "/record", label: "Record", icon: Clapperboard },
   { to: "/presets", label: "Presets", icon: Palette },
 ] as const;
 </script>
@@ -18,58 +18,64 @@ const nav = [
   >
     Skip to content
   </a>
-  <div class="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">
+  <div class="flex min-h-dvh flex-col gap-3 p-2 sm:p-3">
     <header
-      class="flex flex-col gap-3 border-b border-border bg-card px-4 py-3 md:sticky md:top-0 md:h-dvh md:gap-8 md:border-r md:border-b-0 md:px-5 md:py-6"
+      class="panel sticky top-2 z-40 flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 sm:top-3 sm:px-4"
     >
       <RouterLink
         to="/"
-        class="flex items-center gap-2.5 self-start rounded-sm"
+        class="flex items-center gap-2.5 rounded-md"
         aria-label="FrameCraft, projects"
       >
         <BrandMark class="size-8" />
-        <span class="font-expanded text-lg font-bold tracking-tight">FrameCraft</span>
+        <span class="text-base font-semibold tracking-tight">FrameCraft</span>
       </RouterLink>
 
-      <nav aria-label="Main" class="-mx-1 overflow-x-auto md:mx-0">
-        <ul class="flex gap-1 md:flex-col">
+      <nav aria-label="Main" class="order-last w-full sm:order-none sm:w-auto">
+        <ul class="flex gap-1">
           <li v-for="item in nav" :key="item.to">
             <RouterLink
               :to="item.to"
-              class="flex min-h-11 items-center gap-3 rounded-md px-3 text-muted-foreground hover:bg-secondary hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:font-semibold aria-[current=page]:text-foreground md:min-h-10"
+              class="flex min-h-9 items-center gap-2 rounded-md px-3 text-muted-foreground hover:bg-hover hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:text-foreground"
               exact-active-class=""
               active-class=""
             >
-              <component :is="item.icon" class="size-4.5 shrink-0" aria-hidden="true" />
+              <component :is="item.icon" class="size-4 shrink-0" aria-hidden="true" />
               {{ item.label }}
             </RouterLink>
           </li>
         </ul>
       </nav>
 
-      <div class="hidden md:mt-auto md:flex md:flex-col md:gap-4">
+      <RouterLink
+        to="/record"
+        class="group flex min-h-9 items-center gap-2.5 rounded-full border border-input py-1 pr-4 pl-1.5 font-medium hover:bg-hover aria-[current=page]:border-transparent aria-[current=page]:bg-secondary sm:mx-auto"
+        :aria-current="route.name === 'record' ? 'page' : undefined"
+      >
+        <!-- The record ring: the signature around the red dot. -->
+        <span class="bg-ember grid size-6 place-items-center rounded-full" aria-hidden="true">
+          <span class="grid size-[1.125rem] place-items-center rounded-full bg-card">
+            <span class="size-2.5 rounded-full bg-record" />
+          </span>
+        </span>
+        Record
+      </RouterLink>
+
+      <div class="ml-auto flex items-center gap-2 sm:ml-0">
+        <div id="topbar-actions" class="flex items-center gap-2" />
         <RouterLink
           to="/privacy"
-          class="flex items-start gap-2 rounded-sm text-sm text-muted-foreground hover:text-foreground"
+          class="hidden min-h-9 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:text-foreground lg:flex"
         >
-          <ShieldCheck class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <span>Everything stays in this browser</span>
+          <ShieldCheck class="size-4 shrink-0" aria-hidden="true" />
+          Stays in this browser
         </RouterLink>
         <ThemeSwitch />
       </div>
     </header>
 
-    <main id="main" tabindex="-1" class="min-w-0 px-4 py-6 outline-none md:px-10 md:py-10">
+    <main id="main" tabindex="-1" class="min-w-0 flex-1 outline-none">
       <RouterView />
     </main>
-
-    <footer
-      class="flex items-center justify-between gap-4 border-t border-border px-4 py-4 md:hidden"
-    >
-      <RouterLink to="/privacy" class="text-sm text-muted-foreground underline underline-offset-4">
-        Privacy
-      </RouterLink>
-      <ThemeSwitch />
-    </footer>
   </div>
 </template>
