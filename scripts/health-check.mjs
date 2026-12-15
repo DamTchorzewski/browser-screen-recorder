@@ -2,6 +2,8 @@
 // the upload), or by hand: `pnpm health [https://site]`. Read-only; exit code 1 when a check fails.
 //
 // What it checks, the way a browser sees the app:
+//   - after a deploy (EXPECT_COMMIT set): the live site serves that commit (dist/version.json), retried for up
+//     to three minutes while the CDN picks up the new release,
 //   - the app shell, the manifest and robots.txt answer 200; a deep link (/record) gets the app shell (SPA rewrite),
 //   - security headers: CSP locked to self, nosniff, referrer policy, framing, a Permissions-Policy that allows
 //     display-capture, camera and microphone for the app itself only (docs/decisions.md),
@@ -11,6 +13,7 @@
 // Env (all optional):
 //   SITE_URL       default https://framecraft.damreboot.pl (an argument overrides it)
 //   SSL_MIN_DAYS   default 14
+//   EXPECT_COMMIT  the commit that was just deployed (deploy.yml sets it to github.sha)
 
 import { appendFile } from "node:fs/promises";
 import tls from "node:tls";
@@ -24,6 +27,7 @@ if (!/^https?:\/\//.test(SITE)) {
   process.exit(2);
 }
 const SSL_MIN_DAYS = Number(process.env.SSL_MIN_DAYS || 14);
+const EXPECT_COMMIT = process.env.EXPECT_COMMIT?.trim();
 const PAGES = ["/", "/record", "/privacy", "/robots.txt"];
 const TIMEOUT = 15_000;
 
@@ -46,6 +50,25 @@ const expect = (ok, detail) => {
 const get = (path) =>
   fetch(SITE + path, { redirect: "manual", signal: AbortSignal.timeout(TIMEOUT) });
 const header = (res, name) => res.headers.get(name) ?? "";
+
+await check("version.json", async () => {
+  const deadline = Date.now() + (EXPECT_COMMIT ? 180_000 : 0);
+  for (;;) {
+    const res = await fetch(`${SITE}/version.json`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT),
+    });
+    expect(res.status === 200, `HTTP ${res.status}`);
+    const { version, commit } = await res.json();
+    if (!EXPECT_COMMIT || commit === EXPECT_COMMIT)
+      return `v${version} (${String(commit).slice(0, 7)})`;
+    if (Date.now() > deadline)
+      throw new Error(
+        `serves ${String(commit).slice(0, 7)}, expected ${EXPECT_COMMIT.slice(0, 7)}`,
+      );
+    await new Promise((resolve) => setTimeout(resolve, 10_000));
+  }
+});
 
 for (const page of PAGES) {
   await check(`GET ${page}`, async () => {

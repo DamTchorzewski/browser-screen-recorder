@@ -8,7 +8,7 @@ How FrameCraft is released and hosted. The repository settings that go with it a
 | ----------------- | ------------- | ----------------------------------------------------------------------------- |
 | pull request      | `ci.yml`      | format, lint, typecheck, unit, audit, e2e                                     |
 | push to `develop` | `deploy.yml`  | CI without e2e, build (artifact `dist-<run id>`), no upload                   |
-| push to `main`    | `deploy.yml`  | CI with e2e, build, upload to Firebase Hosting, `pnpm health`                 |
+| push to `main`    | `deploy.yml`  | CI with e2e, build, keyless upload to Firebase Hosting, post-deploy check     |
 | tag `v*`          | `release.yml` | CI with e2e, build, GitHub Release with the zipped build and `SHA256SUMS.txt` |
 | Monday 06:00 UTC  | `weekly.yml`  | `pnpm health` against the live demo; a failure opens a `weekly-failure` issue |
 
@@ -31,8 +31,26 @@ headers, caching (`/assets/**` for a year, HTML `no-cache`) and the SPA rewrite.
 
 The app reads no variable; only the scripts do.
 
-| Name                       | Kind     | Where                      | Required  | Empty means                                       |
-| -------------------------- | -------- | -------------------------- | --------- | ------------------------------------------------- |
-| `SITE_URL`                 | variable | repository, `.env.local`   | no        | `https://framecraft.damreboot.pl`                 |
-| `FIREBASE_PROJECT`         | variable | `production`, `.env.local` | deploy    | the deploy stops with a message                   |
-| `FIREBASE_SERVICE_ACCOUNT` | secret   | `production`               | CI deploy | the upload fails (a laptop uses `firebase login`) |
+| Name                             | Kind     | Where                      | Required  | Empty means                                             |
+| -------------------------------- | -------- | -------------------------- | --------- | ------------------------------------------------------- |
+| `SITE_URL`                       | variable | repository, `.env.local`   | no        | `https://framecraft.damreboot.pl`                       |
+| `FIREBASE_PROJECT`               | variable | `production`, `.env.local` | deploy    | the deploy stops with a message                         |
+| `GCP_SERVICE_ACCOUNT`            | variable | `production`               | CI deploy | the Google login fails (a laptop uses `firebase login`) |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | variable | `production`               | CI deploy | the Google login fails                                  |
+| `EXPECT_COMMIT`                  | env      | set by `deploy.yml`        | no        | `pnpm health` does not wait for a given commit          |
+
+## Keyless deploy
+
+There is no deploy key. The organisation blocks service account keys, and a key is a long-lived secret anyway, so
+the `deploy` job signs in with **Workload Identity Federation**: `permissions: id-token: write` gives the job a
+GitHub OIDC token, `google-github-actions/auth` trades it for short-lived credentials of the service account
+`GCP_SERVICE_ACCOUNT` (role Firebase Hosting Admin) through the pool provider `GCP_WORKLOAD_IDENTITY_PROVIDER`,
+which only trusts this repository, and firebase-tools reads them from `GOOGLE_APPLICATION_CREDENTIALS`. The pool and
+the account were made once in Cloud Shell with `reops/.scratch/firebase-keyless-setup.sh`.
+
+## Post-deploy check
+
+`pnpm build` writes `dist/version.json` (`version` from `package.json`, `commit`). After the upload, the deploy job
+runs `pnpm health` with `EXPECT_COMMIT` set to the pushed commit: it polls `/version.json` for up to three minutes
+until the live site serves that commit, then checks the pages, the headers, the caching, the manifest and service
+worker and the TLS certificate. A deploy that did not reach the live site therefore fails the run.
