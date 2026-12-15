@@ -15,6 +15,7 @@ the date and the reason. A changed decision gets a new row; the old one says it 
 | [0006](adr/0006-cut-as-segments-of-source-time.md)                 | The cut as segments of source time, with snapshot undo                  | accepted |
 | [0007](adr/0007-masked-template-tracker-and-synthetic-fixtures.md) | Masked template matching for the cursor, measured on synthetic fixtures | accepted |
 | [0008](adr/0008-tracked-blur-regions-and-json-presets.md)          | Blur regions tracked by template matching; presets as versioned JSON    | accepted |
+| [0009](adr/0009-quiet-parts-from-motion-and-loudness.md)           | Find quiet parts from screen motion and sound loudness                  | accepted |
 
 ## Other decisions
 
@@ -32,3 +33,9 @@ the date and the reason. A changed decision gets a new row; the old one says it 
 | 2026-12-15 | text on the ember gradient is ink `#16131D`, not white                                                                                         | white fails 4.5:1 on the coral and pink stops; ink passes on all three                            |
 | 2026-12-15 | a separate `--hover` token; `--accent` is the violet selection colour                                                                          | shadcn uses `accent` for hover, DESIGN.md uses it for selection                                   |
 | 2026-12-15 | motion-v and vue-konva are added with the first feature that uses them                                                                         | no unused dependencies                                                                            |
+| 2026-12-15 | the service worker asks before a new version takes over (`registerType: "prompt"`); e2e specs block it except `pwa.spec.ts`                    | a reload in the middle of a recording or export would lose it; tests stay independent of caching  |
+| 2026-12-15 | deploy signs in to Google with Workload Identity Federation, no JSON key; the deploy job waits until the live site serves its commit           | the organisation blocks service account keys; a deploy that never went live must fail the run     |
+| 2026-12-15 | Zod runs jitless (`z.config({ jitless: true })`)                                                                                               | its eval probe breaks the CSP (`script-src 'self'`) and Firefox logs it as an error               |
+| 2026-12-15 | the drawn cursor hides after 1.5 s at rest (`cursor.hideIdle`, on for new projects, off for older styles)                                      | the plan's "hide when idle"; older projects keep the look they were saved with                    |
+| 2026-12-15 | Firefox and Safari: same app, the screen-audio switch off with a reason, export disabled with a reason where WebCodecs is missing              | Chromium is the full target of v1.0 (plan, risks); the others must say plainly what they lack     |
+| 2026-12-15 | the tracker follows the standard arrow; other cursor shapes stay as recorded                                                                   | the arrow is what a pointer looks like while it travels and clicks; a caret or hand is left as is |

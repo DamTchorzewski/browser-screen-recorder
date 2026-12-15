@@ -14,10 +14,15 @@ How FrameCraft is released and hosted. The repository settings that go with it a
 
 ## Releasing a version
 
-1. On a working branch: bump `version` in `package.json`, run `pnpm changelog`, commit
-   `chore(release): vX.Y.Z`, merge it into `develop` with its PR.
-2. Release PR `develop` → `main`, merged with **Create a merge commit**, then fast-forward `develop` to `main`.
-3. Tag the merge commit of `main`: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`.
+1. On `chore/release-vX.Y.Z` from `develop`: bump `version` in `package.json`, `pnpm changelog`, write
+   `docs/releases/vX.Y.Z.md` (highlights) for a minor or major, commit `chore(release): vX.Y.Z`, merge it into
+   `develop` with its PR.
+2. A pre-release (`vX.Y.Z-rc.N`) can be tagged on `develop` first: `release.yml` builds it and publishes a
+   pre-release with the zipped build and `SHA256SUMS.txt`, which proves the workflow before the real release.
+3. Release PR `develop` → `main` (only on the owner's word), merged with **Create a merge commit**; `deploy.yml`
+   deploys `main` and checks the live site; then fast-forward `develop` to `main`.
+4. Tag the merge commit of `main`: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`; `release.yml` runs the
+   full CI and publishes the GitHub Release.
 
 ## Hosting
 

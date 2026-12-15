@@ -1,66 +1,65 @@
 # Repository settings
 
-What is set by hand on GitHub for `DamTchorzewski/browser-screen-recorder` (settings cannot live in the files), as an owner
-checklist. The rules behind each item: `reops/standards/github-settings.md` and `reops/standards/open-source.md`.
-Created on 2026-12-14 as a **private** repository with `main` and `develop`; nothing below has been changed yet.
+What is set by hand on GitHub for `DamTchorzewski/browser-screen-recorder`: the About box, the topics, the settings of
+`reops/standards/github-settings.md` plus `open-source.md`, and the deploy environment. A setting cannot live in the
+repository's files, so this is the owner's checklist; tick a line when it is done. Status as of 2026-12-15.
 
 ## About
 
-- **Description:** `Local-first, open-source screen recorder & studio beautifier. Auto-zoom, smart blur, and WebCodecs
-export right in your browser.` (already set by `gh repo create`)
-- **Website:** `https://framecraft.damreboot.pl` (after the Firebase step below)
-- **Topics:** `vue3`, `typescript`, `screen-recorder`, `webcodecs`, `video-editor`, `local-first`, `pinia`, `canvas`,
-  `webgl`, `mediabunny`, `open-source`, `productivity`
-- Show _Releases_ and _Packages_, hide _Deployments_.
+| Field       | Value                                                                                                                                                                                                                       |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Description | `Browser screen recorder and studio with auto-zoom, smart blur, quiet-part cuts and WebCodecs export. Vue 3 + WebGL2.`                                                                                                      |
+| Website     | `https://framecraft.damreboot.pl` (set)                                                                                                                                                                                     |
+| Topics      | `screen-recorder`, `screen-recording`, `screencast`, `video-editor`, `webcodecs`, `webgl`, `pwa`, `local-first`, `vue`, `vue3`, `typescript`, `vite`, `pinia`, `tailwindcss`, `canvas`, `productivity`, `open-source` (set) |
+| Show        | Releases on, Packages and Deployments off                                                                                                                                                                                   |
 
 ```bash
-gh repo edit DamTchorzewski/browser-screen-recorder --homepage https://framecraft.damreboot.pl \
-  --add-topic vue3,typescript,screen-recorder,webcodecs,video-editor,local-first,pinia,canvas,webgl,mediabunny,open-source,productivity
+gh repo edit DamTchorzewski/browser-screen-recorder \
+  --description "Browser screen recorder and studio with auto-zoom, smart blur, quiet-part cuts and WebCodecs export. Vue 3 + WebGL2." \
+  --homepage "https://framecraft.damreboot.pl"
 ```
 
-## Checklist (now, while private)
+## Visibility
 
-- [ ] **1 Pull requests** (Settings → General → Pull Requests): _Allow merge commits_ (message: pull request title and
-      description) and _Allow rebase merging_ on, _Allow squash merging_ off, _Automatically delete head branches_
-      off; pull request creation: _Collaborators only_.
-- [ ] **2 Rulesets** (Settings → Rules → Rulesets), solo profile:
-  - `Protect history` on `main`, `develop`: restrict deletions, block force pushes; no bypass.
-  - `Protect main` on `main`: require a pull request (0 approvals, dismiss stale, resolve conversations), merge method
-    **merge** only, required checks `CI / Format, lint, types, unit tests, audit` and
-    `CI / End-to-end (desktop + mobile, WCAG 2.2 AA, CSP, fake media)`; bypass: Repository admin, pull requests only.
-  - `Protect develop` on `develop`: the same pull request rule, merge method **rebase** only, the same two checks,
-    branch up to date; bypass: Repository admin, always.
-- [ ] **3 Environment `production`** (Settings → Environments → New environment): Deployment branches → Selected →
-      `main`; secret `FIREBASE_SERVICE_ACCOUNT`, variable `FIREBASE_PROJECT` (see [deployment.md](deployment.md)).
-- [ ] **4 Actions** (Settings → Actions → General): workflow permissions _Read repository contents and packages_;
-      fork pull request workflows: _Require approval for all outside collaborators_.
-- [ ] **5 Default branch** `main` (already, created that way).
-- [ ] **6 Code security**: Dependabot alerts, Dependabot security updates, secret scanning, push protection (whatever
-      the Free plan unlocks on a private repository). `.github/dependabot.yml` is in the repository.
-- [ ] **Features**: Wiki off, Projects off, Issues on; Discussions stays off until the launch.
-- [ ] **Labels**: `bug`, `enhancement`, `documentation`, `good first issue`, `help wanted`, `question`, `breaking`
-      (the first six exist by default):
+**Private** until the launch checklist in [status.md](status.md) is complete and the owner says "wydanie". Then:
+Settings → General → Danger Zone → Change visibility → Public, and add FrameCraft to the `DamTchorzewski` profile
+README.
 
-```bash
-gh label create breaking --repo DamTchorzewski/browser-screen-recorder --color B60205 --description "Breaks a file format, setting or API"
-```
+## Checklist (owner)
 
-## Firebase and DNS (owner)
+- [ ] **1. Pull requests**: Settings → General → Pull Requests: _Allow merge commits_ (message: "Pull request title and
+      description") and _Allow rebase merging_ on, _Allow squash merging_ off, _Automatically delete head branches_ off.
+- [x] **2. Rulesets** (solo profile): `Protect history` (`main`, `develop`), `Protect main` (merge commit only),
+      `Protect develop` (rebase only, branch up to date), with the required checks below.
+- [x] **3. Environment `production`** (Deployment branches: `main`): variables `FIREBASE_PROJECT`,
+      `GCP_SERVICE_ACCOUNT`, `GCP_WORKLOAD_IDENTITY_PROVIDER`; no secret ([deployment.md](deployment.md#keyless-deploy)).
+- [ ] **4. Actions**: Settings → Actions → General: _Require approval for all outside collaborators_; _Workflow
+      permissions_: _Read repository contents and packages permissions_.
+- [x] **5. Default branch** `main`.
+- [ ] **6. Code security**: Dependabot alerts, Dependabot security updates, Secret scanning, Push protection; at the
+      launch also **Private vulnerability reporting** and **CodeQL default setup** (JavaScript/TypeScript, GitHub
+      Actions).
+- [ ] **7. Pull request creation**: private → _Collaborators only_; public → _All users_, and fork pull requests from
+      first-time contributors need approval to run workflows.
+- [x] **Features**: Issues on, Wiki off, Projects off, Sponsorships off; **Discussions on at the launch**
+      (Announcements, Q&A, Ideas, Show and tell).
+- [x] **Labels**: `bug`, `enhancement`, `documentation`, `good first issue`, `help wanted`, `question`, `breaking`,
+      `blocker` exist.
+- [ ] **At the launch**: Settings → General → Social preview → `docs/images/social-preview.png` (1280 × 640);
+      **Immutable releases** on; the description above; visibility Public.
 
-1. Firebase console → **Add project** (Analytics off) → Build → Hosting → Get started.
-2. Hosting → **Add custom domain** `framecraft.damreboot.pl`; add the records Firebase shows at the DNS host of
-   `damreboot.pl`.
-3. Google Cloud → IAM → Service accounts → new account with the **Firebase Hosting Admin** role → Keys → JSON.
-4. GitHub environment `production`: the JSON as `FIREBASE_SERVICE_ACCOUNT`, the project id as `FIREBASE_PROJECT`.
+## Firebase and DNS
 
-Until this is done a release to `main` fails at the upload step and the weekly health check fails (both visibly);
-disable `Weekly` in Actions until the demo exists if the issue it opens is noise.
+Done: project `damreboot-framecraft`, custom domain `framecraft.damreboot.pl` (DNS → `damreboot-framecraft.web.app`),
+keyless login made with `reops/.scratch/firebase-keyless-setup.sh` (account `github-deploy`, pool `github`, provider
+limited to this repository). The first deploy happens on the merge of the release PR into `main`.
 
-## At the launch (`v1.0.0`, after the checklist in [status.md](status.md))
+## Required checks, by name
 
-- [ ] **Social preview** (Settings → General → Social preview): upload `docs/images/social-preview.png` (1280 × 640).
-- [ ] **Discussions** on, categories: Announcements, Q&A, Ideas, Show and tell.
-- [ ] **Private vulnerability reporting** on (Settings → Code security) and **CodeQL default setup**.
-- [ ] Pull request creation: _All users_; fork workflows from first-time contributors need approval.
-- [ ] `gitleaks detect` over the history, then **Settings → General → Danger Zone → Change visibility → Public**.
-- [ ] Add FrameCraft to the `DamTchorzewski` profile README.
+| Workflow     | Job name on a pull request                                    | Job name when called from Build & Deploy or Release                |
+| ------------ | ------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `ci.yml`     | `Format, lint, types, unit tests, audit`                      | `CI / Format, lint, types, unit tests, audit`                      |
+| `ci.yml`     | `End-to-end (desktop + mobile, WCAG 2.2 AA, CSP, fake media)` | `CI / End-to-end (desktop + mobile, WCAG 2.2 AA, CSP, fake media)` |
+| `deploy.yml` | n/a                                                           | `Build`, `Upload to Firebase Hosting` (main only)                  |
+
+A documentation-only pull request starts no CI (`paths-ignore`); the admin merges it with the bypass.
