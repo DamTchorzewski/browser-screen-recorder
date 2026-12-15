@@ -14,6 +14,7 @@ import TimelinePanel, { type TimelineSelection } from "@/features/editor/Timelin
 import { usePlayback } from "@/features/editor/usePlayback";
 import { updateZoom } from "@/engine/timeline/edit";
 import { useProjectEdit } from "@/features/editor/useProjectEdit";
+import { useAutoZoom } from "@/features/editor/useAutoZoom";
 import ExportDialog from "@/features/export/ExportDialog.vue";
 import { useProjectStyle } from "@/features/editor/useProjectStyle";
 import { projects } from "@/features/projects/services";
@@ -41,6 +42,7 @@ function aim(x: number, y: number, done: boolean): void {
   if (done) history.endGroup();
 }
 const { style, backgroundImage, addBackground, uploadError } = useProjectStyle(project);
+const autoZoom = useAutoZoom(project, style, history);
 const hasCamera = computed(() => project.value?.tracks.some((t) => t.kind === "camera") ?? false);
 
 const name = ref("");
@@ -154,6 +156,7 @@ const size = computed(() => (project.value ? formatBytes(project.value.sizeBytes
           :project="project"
           :playback="playback"
           :history="history"
+          :auto-zoom="autoZoom"
         />
       </div>
 
@@ -165,6 +168,7 @@ const size = computed(() => (project.value ? formatBytes(project.value.sizeBytes
         <StyleInspector
           v-model="style"
           :has-camera="hasCamera"
+          :has-cursor="!!project.cursor"
           :assets="assets ?? []"
           @upload="addBackground"
         />

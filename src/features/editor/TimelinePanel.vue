@@ -8,6 +8,7 @@ import {
   Scissors,
   SkipBack,
   SkipForward,
+  Sparkles,
   Trash2,
   Undo2,
   Video,
@@ -36,6 +37,7 @@ import {
 import { mediaStore } from "@/features/projects/services";
 import { formatTimecode } from "@/lib/format";
 import type { Playback } from "./usePlayback";
+import type { AutoZoom } from "./useAutoZoom";
 import type { ProjectEdit } from "./useProjectEdit";
 
 export type TimelineSelection = { kind: "segment" | "zoom"; id: string } | null;
@@ -47,7 +49,12 @@ export type TimelineSelection = { kind: "segment" | "zoom"; id: string } | null;
  * own lane. Times on the timeline are times of the recording; cut parts stay visible, hatched, so they can be
  * brought back by trimming.
  */
-const props = defineProps<{ project: Project; playback: Playback; history: ProjectEdit }>();
+const props = defineProps<{
+  project: Project;
+  playback: Playback;
+  history: ProjectEdit;
+  autoZoom: AutoZoom;
+}>();
 const selection = defineModel<TimelineSelection>("selection", { default: null });
 const { playing, time, duration } = props.playback;
 const edit = props.history.edit;
@@ -310,6 +317,17 @@ function nudgeTrim(event: KeyboardEvent, id: string, edge: "start" | "end"): voi
       );
   });
 }
+/** True when zoom i ends where the next one starts (Auto-zoom makes these). */
+function touchesNext(i: number): boolean {
+  const zooms = edit.value?.zooms ?? [];
+  const a = zooms[i];
+  const b = zooms[i + 1];
+  return !!a && !!b && b.start - a.end < 0.05;
+}
+function touchesPrevious(i: number): boolean {
+  return i > 0 && touchesNext(i - 1);
+}
+
 function nudgeZoom(event: KeyboardEvent, id: string, edge: "start" | "end"): void {
   nudge(event, (delta) => {
     const e = edit.value;
@@ -447,6 +465,19 @@ onKeyStroke(" ", (event) => {
       <Button variant="ghost" size="sm" aria-keyshortcuts="Z" @click="addZoomHere">
         <ZoomIn aria-hidden="true" />Add zoom
       </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        :disabled="autoZoom.running.value"
+        :aria-busy="autoZoom.running.value"
+        @click="autoZoom.run()"
+      >
+        <Sparkles aria-hidden="true" class="text-accent" />
+        <span v-if="autoZoom.running.value" class="font-timecode tabular-nums">{{
+          autoZoom.label.value
+        }}</span>
+        <template v-else>Auto-zoom</template>
+      </Button>
 
       <template v-if="selectedSegment">
         <span class="mx-1 h-5 w-px bg-border" aria-hidden="true" />
@@ -503,6 +534,14 @@ onKeyStroke(" ", (event) => {
         </Button>
       </template>
     </div>
+
+    <p
+      v-if="autoZoom.message.value && !autoZoom.running.value"
+      class="-mt-1 text-xs text-muted-foreground"
+      role="status"
+    >
+      {{ autoZoom.message.value }}
+    </p>
 
     <div
       class="grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[1.75rem_3rem_1.75rem_2.25rem] items-center gap-x-3 gap-y-1.5"
@@ -646,6 +685,7 @@ onKeyStroke(" ", (event) => {
               role="slider"
               tabindex="0"
               class="handle handle-start"
+              :class="{ 'handle-inside': touchesPrevious(i) }"
               :aria-label="`Start of zoom ${i + 1}`"
               :aria-valuemin="0"
               :aria-valuemax="duration"
@@ -662,6 +702,7 @@ onKeyStroke(" ", (event) => {
               role="slider"
               tabindex="0"
               class="handle handle-end"
+              :class="{ 'handle-inside': touchesNext(i) }"
               :aria-label="`End of zoom ${i + 1}`"
               :aria-valuemin="0"
               :aria-valuemax="duration"
@@ -753,6 +794,13 @@ onKeyStroke(" ", (event) => {
 }
 .handle-end {
   right: -12px;
+}
+/* Two zooms that touch: each keeps its handle inside itself, side by side, instead of on top of each other. */
+.handle-start.handle-inside {
+  left: 0;
+}
+.handle-end.handle-inside {
+  right: 0;
 }
 .handle::before,
 .handle::after {
