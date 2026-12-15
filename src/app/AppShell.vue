@@ -3,6 +3,7 @@ import { FolderOpen, Palette, ShieldCheck } from "@lucide/vue";
 import { RouterLink, RouterView, useRoute } from "vue-router";
 import BrandMark from "@/components/BrandMark.vue";
 import ThemeSwitch from "@/components/ThemeSwitch.vue";
+import UpdatePrompt from "./UpdatePrompt.vue";
 
 const route = useRoute();
 const nav = [
@@ -78,4 +79,5 @@ const nav = [
       <RouterView />
     </main>
   </div>
+  <UpdatePrompt />
 </template>

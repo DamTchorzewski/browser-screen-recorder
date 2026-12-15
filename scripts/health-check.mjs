@@ -7,7 +7,7 @@
 //   - the app shell, the manifest and robots.txt answer 200; a deep link (/record) gets the app shell (SPA rewrite),
 //   - security headers: CSP locked to self, nosniff, referrer policy, framing, a Permissions-Policy that allows
 //     display-capture, camera and microphone for the app itself only (docs/decisions.md),
-//   - HTML is never cached stale, hashed assets are cached for a year,
+//   - HTML and the service worker are never cached stale, hashed assets are cached for a year,
 //   - the TLS certificate is not about to expire.
 //
 // Env (all optional):
@@ -28,7 +28,7 @@ if (!/^https?:\/\//.test(SITE)) {
 }
 const SSL_MIN_DAYS = Number(process.env.SSL_MIN_DAYS || 14);
 const EXPECT_COMMIT = process.env.EXPECT_COMMIT?.trim();
-const PAGES = ["/", "/record", "/privacy", "/robots.txt"];
+const PAGES = ["/", "/record", "/privacy", "/robots.txt", "/manifest.webmanifest", "/sw.js"];
 const TIMEOUT = 15_000;
 
 /** @type {{ name: string; status: "ok" | "fail"; detail: string }[]} */
@@ -99,6 +99,12 @@ await check("app shell headers", async () => {
     `HTML may be cached stale (${header(home, "cache-control")})`,
   );
   return "CSP, nosniff, referrer, framing, permissions, no stale HTML";
+});
+
+await check("service worker is never cached stale", async () => {
+  const res = await get("/sw.js");
+  expect(/no-cache/.test(header(res, "cache-control")), header(res, "cache-control"));
+  return "sw.js no-cache (a new version reaches users at once)";
 });
 
 await check("hashed JS is cached for a year", async () => {
