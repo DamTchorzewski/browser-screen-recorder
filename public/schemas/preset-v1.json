@@ -1,0 +1,256 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "format": {
+      "type": "string",
+      "const": "framecraft-preset"
+    },
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "style": {
+      "type": "object",
+      "properties": {
+        "aspect": {
+          "type": "string",
+          "enum": [
+            "source",
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:5"
+          ]
+        },
+        "padding": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 300
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 120
+        },
+        "shadow": {
+          "type": "object",
+          "properties": {
+            "size": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 160
+            },
+            "opacity": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "required": [
+            "size",
+            "opacity"
+          ]
+        },
+        "camera": {
+          "type": "object",
+          "properties": {
+            "visible": {
+              "type": "boolean"
+            },
+            "position": {
+              "type": "string",
+              "enum": [
+                "top-left",
+                "top-right",
+                "bottom-left",
+                "bottom-right"
+              ]
+            },
+            "shape": {
+              "type": "string",
+              "enum": [
+                "circle",
+                "rounded",
+                "square"
+              ]
+            },
+            "size": {
+              "type": "number",
+              "minimum": 80,
+              "maximum": 540
+            }
+          },
+          "required": [
+            "visible",
+            "position",
+            "shape",
+            "size"
+          ]
+        },
+        "cursor": {
+          "type": "object",
+          "properties": {
+            "smooth": {
+              "type": "boolean"
+            },
+            "size": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 3
+            },
+            "clicks": {
+              "type": "boolean"
+            },
+            "hideIdle": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "smooth",
+            "size",
+            "clicks"
+          ]
+        },
+        "background": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "gradient"
+                },
+                "from": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-f]{6}$"
+                },
+                "to": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-f]{6}$"
+                },
+                "angle": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 360
+                }
+              },
+              "required": [
+                "kind",
+                "from",
+                "to",
+                "angle"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "solid"
+                },
+                "color": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-f]{6}$"
+                }
+              },
+              "required": [
+                "kind",
+                "color"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "blur"
+                },
+                "amount": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "required": [
+                "kind",
+                "amount"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "aspect",
+        "padding",
+        "radius",
+        "shadow",
+        "camera",
+        "cursor",
+        "background"
+      ]
+    },
+    "export": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": [
+            "mp4",
+            "webm",
+            "gif"
+          ]
+        },
+        "resolution": {
+          "type": "integer",
+          "minimum": 144,
+          "maximum": 2160
+        },
+        "fps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "quality": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "high"
+          ]
+        },
+        "preferAv1": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "format",
+        "resolution",
+        "fps",
+        "quality",
+        "preferAv1"
+      ]
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "name",
+    "style"
+  ],
+  "additionalProperties": false,
+  "$id": "https://framecraft.damreboot.pl/schemas/preset-v1.json",
+  "title": "FrameCraft preset"
+}

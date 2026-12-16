@@ -1,0 +1,33 @@
+# dependencies
+/node_modules
+
+# build
+/dist/
+*.tsbuildinfo
+
+# testing
+/coverage/
+/test-results/
+/playwright-report/
+/blob-report/
+
+# env files (secrets never go to git; the example file is tracked)
+.env*
+!.env.example
+
+# misc
+.DS_Store
+*.log
+
+# Firebase CLI cache
+/.firebase/
+
+# local Claude / editor state
+/.claude/settings.local.json
+/.claude/worktrees/
+/.impeccable/
+
+# local working files (renders, exports, notes): never committed
+/.scratch/
+/release/
+release-notes.md

@@ -1,0 +1,128 @@
+# Build & Deploy: runs only when a new version lands on a long-lived branch.
+#
+# Triggers:
+#   - push to main     → CI (with e2e), build, upload to Firebase Hosting, post-deploy check of the live site,
+#   - push to develop  → CI (no e2e: the pull request ran it), build (downloadable artifact), no upload,
+#   - manual run       → same as the branch it is run from.
+# No scheduled build: the weekly health check lives in weekly.yml.
+# The upload is `pnpm deploy:firebase --skip-build` (scripts/deploy-firebase.mjs), the same command as by hand:
+# it deploys the build of the Build job and then runs the health check. The post-deploy check waits until the live
+# site serves this very commit (dist/version.json) and then runs the health check against it.
+#
+# Environment "production" (Settings → Environments, Deployment branches: main only), used by the deploy job.
+# Keyless: Workload Identity Federation, no JSON key (the organisation policy blocks key creation). None is a secret.
+#   variable   FIREBASE_PROJECT                Firebase project ID (console → Project settings)
+#   variable   GCP_SERVICE_ACCOUNT             github-deploy@<project>.iam.gserviceaccount.com (Firebase Hosting Admin)
+#   variable   GCP_WORKLOAD_IDENTITY_PROVIDER  projects/<number>/locations/global/workloadIdentityPools/github/
+#                                              providers/github-provider
+# All three are printed by reops/.scratch/firebase-keyless-setup.sh (run once in Cloud Shell).
+# Repository level (Settings → Secrets and variables → Actions):
+#   variable   SITE_URL                  default https://framecraft.damreboot.pl
+# A value must live in one place only: one set in the environment would shadow the repository one.
+# Standard: reops/standards/workflows.md and firebase-hosting.md (global, outside this repo)
+
+name: Build & Deploy
+
+on:
+  push:
+    branches: [main, develop]
+    # a change to the documentation alone starts nothing
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - ".scratch/**"
+  workflow_dispatch:
+
+concurrency:
+  # One run per branch at a time; a new one waits instead of cancelling an upload half way.
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    with:
+      e2e: ${{ github.ref == 'refs/heads/main' }}
+
+  build:
+    name: Build
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # postbuild.mjs enforces the size budget and writes the run summary.
+      - name: Build
+        run: pnpm build
+
+      - name: Upload build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-${{ github.run_id }}
+          path: dist/
+          retention-days: 14
+
+  deploy:
+    name: Upload to Firebase Hosting
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # the OIDC token that google-github-actions/auth trades for short-lived Google credentials
+      id-token: write
+    environment:
+      name: production
+      url: ${{ vars.SITE_URL || 'https://framecraft.damreboot.pl' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      # A single-folder artifact holds the folder's contents: they go back into dist/.
+      - name: Download build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-${{ github.run_id }}
+          path: dist
+
+      # Writes GOOGLE_APPLICATION_CREDENTIALS (short-lived, keyless); firebase-tools reads it.
+      - id: auth
+        name: Log in to Google Cloud (keyless)
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - name: Upload to Firebase Hosting
+        env:
+          FIREBASE_PROJECT: ${{ vars.FIREBASE_PROJECT }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://framecraft.damreboot.pl' }}
+        run: pnpm deploy:firebase --skip-build --no-health
+
+      # The live site must serve this commit (not a cached older build) and pass every health check.
+      - name: Post-deploy check of the live site
+        env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://framecraft.damreboot.pl' }}
+          EXPECT_COMMIT: ${{ github.sha }}
+        run: pnpm health

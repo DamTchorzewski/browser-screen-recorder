@@ -10,7 +10,7 @@ the starting point; each architecture choice becomes an ADR in `docs/adr/` when 
 camera and microphone, and get a polished video (background, padding, rounded window, shadow, smooth cursor, automatic
 zoom on activity, blurred secrets) exported as MP4, WebM or GIF without uploading anything.
 
-- Repository: `framecraft`, MIT, holder DamReboot IT Damian Chabracki, private until `v1.0.0`.
+- Repository: `browser-screen-recorder`, MIT, holder DamReboot IT Damian Chabracki, private until `v1.0.0`.
 - About: `Local-first, open-source screen recorder & studio beautifier. Auto-zoom, smart blur, and WebCodecs export right in your browser.`
 - Topics: `vue3`, `typescript`, `screen-recorder`, `webcodecs`, `video-editor`, `local-first`, `pinia`, `canvas`,
   `webgl`, `mediabunny`, `open-source`, `productivity`.
@@ -103,25 +103,25 @@ vite-plugin-pwa. Tests: Vitest (+ browser mode for the WebGL/WebCodecs parts), P
 Each milestone is one working branch and one pull request into `develop` (`standards/git.md`), tagged `v0.<n>.0` after
 its release PR.
 
-| #  | Branch                    | Delivers                                                                                                 | Done when                                                         |
-| -- | ------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| M0 | `chore/bootstrap`         | repo per standards (package.json, husky, commitlint, ESLint, Prettier, Vitest, Playwright, CI, `.github/` community files, docs skeleton, ADR 0001), design tokens, app shell, empty states | `pnpm check` and CI green; README skeleton                        |
-| M1 | `feat/recorder`           | capture screen/camera/mic, chunks to OPFS, project saved in Dexie, playback of the raw recording        | e2e with fake devices records 5 s and reopens it after reload     |
-| M2 | `feat/compositor`         | WebGL2 compositor: background, padding, radius, shadow, aspect presets, camera bubble; inspector panel  | preview at 60 fps for 1080p on a mid laptop; unit tests of the layout math |
-| M3 | `feat/export`             | WebCodecs + Mediabunny MP4/WebM, GIF, progress, cancel, audio mix                                       | exported file plays in VLC and browsers; duration and frame count tested |
-| M4 | `feat/timeline-editor`    | timeline: trim, cut, split, speed segments, keyframed zoom, undo/redo                                   | editing ops unit-tested; e2e cuts and exports                      |
-| M5 | `feat/auto-zoom`          | cursor tracker + activity detection → suggested zoom segments, smoothed cursor, click highlights        | tracker accuracy ≥ 90 % on the fixture set                         |
-| M6 | `feat/smart-blur-presets` | tracked blur regions, presets schema + gallery + import/export                                          | preset round-trip test; blur follows a moving box fixture          |
-| M7 | `chore/launch`            | performance, a11y (axe light/dark), PWA, Firefox/Safari fallbacks, README with hero GIF, social preview, docs, `v1.0.0` | `open-source.md` launch checklist complete                         |
+| #   | Branch                    | Delivers                                                                                                                                                                                    | Done when                                                                  |
+| --- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| M0  | `chore/bootstrap`         | repo per standards (package.json, husky, commitlint, ESLint, Prettier, Vitest, Playwright, CI, `.github/` community files, docs skeleton, ADR 0001), design tokens, app shell, empty states | `pnpm check` and CI green; README skeleton                                 |
+| M1  | `feat/recorder`           | capture screen/camera/mic, chunks to OPFS, project saved in Dexie, playback of the raw recording                                                                                            | e2e with fake devices records 5 s and reopens it after reload              |
+| M2  | `feat/compositor`         | WebGL2 compositor: background, padding, radius, shadow, aspect presets, camera bubble; inspector panel                                                                                      | preview at 60 fps for 1080p on a mid laptop; unit tests of the layout math |
+| M3  | `feat/export`             | WebCodecs + Mediabunny MP4/WebM, GIF, progress, cancel, audio mix                                                                                                                           | exported file plays in VLC and browsers; duration and frame count tested   |
+| M4  | `feat/timeline-editor`    | timeline: trim, cut, split, speed segments, keyframed zoom, undo/redo                                                                                                                       | editing ops unit-tested; e2e cuts and exports                              |
+| M5  | `feat/auto-zoom`          | cursor tracker + activity detection → suggested zoom segments, smoothed cursor, click highlights                                                                                            | tracker accuracy ≥ 90 % on the fixture set                                 |
+| M6  | `feat/smart-blur-presets` | tracked blur regions, presets schema + gallery + import/export                                                                                                                              | preset round-trip test; blur follows a moving box fixture                  |
+| M7  | `chore/launch`            | performance, a11y (axe light/dark), PWA, Firefox/Safari fallbacks, README with hero GIF, social preview, docs, `v1.0.0`                                                                     | `open-source.md` launch checklist complete                                 |
 
 ## Risks
 
-| Risk                                          | Answer                                                                            |
-| --------------------------------------------- | --------------------------------------------------------------------------------- |
-| cursor detection is unreliable on some themes | template set per OS, user can correct the path, manual keyframes                   |
-| browser differences (Safari, Firefox)         | feature detection with a clear message; Chromium is the full target in `v1.0`      |
-| memory use on long 4K recordings              | OPFS streaming, frame-by-frame export, `VideoFrame.close()` audited in tests       |
-| codec support varies                          | `VideoEncoder.isConfigSupported` probing, automatic fallback H.264 → VP9            |
+| Risk                                          | Answer                                                                        |
+| --------------------------------------------- | ----------------------------------------------------------------------------- |
+| cursor detection is unreliable on some themes | template set per OS, user can correct the path, manual keyframes              |
+| browser differences (Safari, Firefox)         | feature detection with a clear message; Chromium is the full target in `v1.0` |
+| memory use on long 4K recordings              | OPFS streaming, frame-by-frame export, `VideoFrame.close()` audited in tests  |
+| codec support varies                          | `VideoEncoder.isConfigSupported` probing, automatic fallback H.264 → VP9      |
 
 ## Owner steps
 

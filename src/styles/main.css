@@ -1,0 +1,180 @@
+@import "tailwindcss";
+@import "@fontsource-variable/geist/wght.css";
+@import "@fontsource-variable/geist-mono/wght.css";
+
+/* Class-based dark mode: the theme preference (system, light, dark) is resolved by public/theme-init.js
+   before the first paint and kept in sync by the preferences store. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * "Studio Ember" (DESIGN.md): warm graphite panels around the recording, a coral → violet signature used only on the
+ * one main action, the record ring and the mark. Values in OKLCH, converted from the hex in DESIGN.md (comments);
+ * contrast checked in src/styles/tokens.test.ts. Names follow shadcn-vue so its components pick them up, plus the
+ * studio tokens (surface, hover, accent = violet selection, record, success, warning, ember, tracks).
+ */
+:root {
+  --background: oklch(97.48% 0.0041 301.43); /* #F7F6F9 */
+  --foreground: oklch(19.52% 0.0203 298.25); /* #16131D */
+  --card: oklch(100% 0 0); /* #FFFFFF, panels */
+  --card-foreground: var(--foreground);
+  --popover: oklch(100% 0 0);
+  --popover-foreground: var(--foreground);
+  --secondary: oklch(95.24% 0.0082 301.35); /* #F0EEF4, raised: cards in panels, segmented tracks */
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(95.24% 0.0082 301.35);
+  --muted-foreground: oklch(46.59% 0.0312 299.62); /* #5C5669 */
+  --hover: oklch(92.68% 0.0125 301.28); /* #E8E5EE */
+  --primary: oklch(55.63% 0.1882 14.8); /* #C9304F, DESIGN.md #D93A5A darkened for 4.5:1 on white */
+  --primary-foreground: oklch(100% 0 0);
+  --accent: oklch(52.1% 0.2275 289.04); /* #6D3FE0, selection, keyframes, auto-zoom */
+  --accent-foreground: oklch(100% 0 0);
+  --link: var(--primary);
+  --destructive: oklch(50.13% 0.1783 28.7); /* #B3261E */
+  --destructive-foreground: oklch(100% 0 0);
+  --record: oklch(52.81% 0.1986 22.89); /* #C41C2F */
+  --record-foreground: oklch(100% 0 0);
+  --success: oklch(51.18% 0.1177 156.81); /* #0F7A4A */
+  --warning: oklch(52.55% 0.1201 62.73); /* #9A5800 */
+  --border: oklch(90.39% 0.0154 302.54); /* #E1DDE8, hairlines */
+  --input: oklch(59.71% 0.0354 299.23); /* #827B92, control outlines (3:1) */
+  --ring: var(--primary);
+  --stage: oklch(95.24% 0.0082 301.35);
+  --stage-shadow: 0 30px 80px -30px oklch(19.52% 0.0203 298.25 / 0.35);
+  --track-audio: oklch(56% 0.13 234); /* #5EC8FF darkened for the light theme */
+  --track-blur: oklch(59.71% 0.0354 299.23);
+  --radius: 0.5rem;
+  color-scheme: light;
+}
+
+.dark {
+  --background: oklch(15.8% 0.0106 294.32); /* #0D0C11 */
+  --foreground: oklch(94.3% 0.014 304.13); /* #EEEAF4 */
+  --card: oklch(19.57% 0.014 291.6); /* #15141B */
+  --popover: oklch(22.9% 0.0193 293.99); /* #1D1B25 */
+  --secondary: oklch(22.9% 0.0193 293.99);
+  --muted: oklch(22.9% 0.0193 293.99);
+  --muted-foreground: oklch(70.79% 0.0309 298.66); /* #A39DB2 */
+  --hover: oklch(26.47% 0.0225 296.29); /* #26232F */
+  --primary: oklch(69.9% 0.1956 13.38); /* #FF5E7A */
+  --primary-foreground: oklch(19.52% 0.0203 298.25); /* ink on coral: 6.2:1 */
+  --accent: oklch(64.89% 0.2107 294.78); /* #9B6BFF */
+  --accent-foreground: oklch(14.8% 0.0087 296.76);
+  --destructive: oklch(75.94% 0.1435 26.08); /* #FF8A80 */
+  --destructive-foreground: oklch(19.52% 0.0203 298.25);
+  --record: oklch(65.77% 0.2291 21.6); /* #FF3B4E */
+  --record-foreground: oklch(14.8% 0.0087 296.76);
+  --success: oklch(77.94% 0.1655 157.29); /* #3DD68C */
+  --warning: oklch(82.45% 0.1486 73.35); /* #FFB547 */
+  --border: oklch(28.16% 0.0239 295.4); /* #2A2734 */
+  --input: oklch(56.29% 0.0388 296.13); /* #77718A */
+  --stage: oklch(14.8% 0.0087 296.76);
+  --stage-shadow: 0 40px 100px -30px oklch(0% 0 0 / 0.7);
+  --track-audio: oklch(79.22% 0.1249 234.08); /* #5EC8FF */
+  --track-blur: oklch(82.78% 0.027 300.19); /* #C9C3D6 */
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --text-2xs: 0.75rem;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-hover: var(--hover);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-link: var(--link);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-record: var(--record);
+  --color-record-foreground: var(--record-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-stage: var(--stage);
+  --color-track-audio: var(--track-audio);
+  --color-track-blur: var(--track-blur);
+  /* 8 controls, 14 panels, 20 the stage (DESIGN.md). */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.25rem;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  h1,
+  h2,
+  h3 {
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  /* The signature: coral → violet. Only the main action, the record ring and the mark wear it. */
+  .bg-ember {
+    background-image: linear-gradient(100deg, #ff7a59 0%, #ff5e7a 45%, #9b6bff 100%);
+  }
+  /* Timecodes, sizes and slider values: Geist Mono with tabular figures. */
+  .font-timecode {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+  /* A studio panel: the quiet surface around the stage. */
+  .panel {
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+  }
+}
+
+/* Set for two frames while the theme changes (src/stores/preferences.ts): colours switch at once. */
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}

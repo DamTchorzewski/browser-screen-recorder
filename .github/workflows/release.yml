@@ -1,0 +1,73 @@
+# Release: publishes a GitHub Release when a version tag is pushed.
+#
+# Triggers: a pushed tag `v*` (put on the merge commit of main after the release PR, see
+# reops/standards/open-source.md) and a manual run on a tag. It never runs on a branch push.
+# Jobs:
+#   - ci      → the full CI with e2e (`uses: ./.github/workflows/ci.yml`),
+#   - release → builds the web app, zips dist/, writes SHA256SUMS.txt, writes the notes of this tag only with
+#               git-cliff (cliff.toml) and creates the GitHub Release; a tag with a `-` (v1.3.0-rc.1) becomes a
+#               pre-release. The live demo is deployed from main by deploy.yml, not from here.
+# Secrets: none besides the built-in GITHUB_TOKEN (contents: write on the release job only).
+# Standard: reops/standards/open-source.md and workflows.md (global, outside this repo)
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    with:
+      e2e: true
+
+  release:
+    name: Build and publish the release
+    needs: ci
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # git-cliff needs the history and the tags.
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Package and write the notes
+        env:
+          TAG: ${{ github.ref_name }}
+        run: pnpm release:package "$TAG"
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          prerelease=""
+          case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+          gh release create "$TAG" release/* --title "$TAG" --notes-file release-notes.md --verify-tag $prerelease
