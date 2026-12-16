@@ -16,6 +16,13 @@ presets, settings) to this level.
   (waveform), auto-zoom (keyframe curve with diamond handles) and smart blur (regions); the playhead is a thin bright line.
 - **Smart Redact card** and the camera bubble as floating, glassy overlays on the stage.
 
+## How the studio looks now (2026-12-16)
+
+- The left column is titled "Media and overlays"; Recordings, Backdrops, Smart Blur and Presets each sit in their own
+  bordered tile, as in the concept.
+- The right column is titled "Look of the video" above Frame, Background, Window, Cursor and Camera.
+- On a phone the columns stack (stage and timeline first, then the library and the inspector) with the same tiles.
+
 ## What not to copy
 
 - A real person's photo as the camera bubble in demos and screenshots: use an illustrated or generated placeholder.

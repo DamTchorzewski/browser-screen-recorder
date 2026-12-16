@@ -82,8 +82,9 @@ const others = computed(() => props.recordings.slice(0, 8));
 </script>
 
 <template>
-  <div class="flex flex-col gap-5">
-    <section class="flex flex-col gap-3" aria-labelledby="lib-recordings">
+  <div class="flex flex-col gap-3">
+    <p class="text-base font-semibold">Media and overlays</p>
+    <section class="tile flex flex-col gap-3" aria-labelledby="lib-recordings">
       <h2 id="lib-recordings" class="flex items-center gap-2 text-sm font-semibold">
         <Clapperboard class="size-4 text-muted-foreground" aria-hidden="true" />Recordings
       </h2>
@@ -106,7 +107,7 @@ const others = computed(() => props.recordings.slice(0, 8));
       </ul>
     </section>
 
-    <section class="flex flex-col gap-3" aria-labelledby="lib-backdrops">
+    <section class="tile flex flex-col gap-3" aria-labelledby="lib-backdrops">
       <h2 id="lib-backdrops" class="flex items-center gap-2 text-sm font-semibold">
         <Layers class="size-4 text-muted-foreground" aria-hidden="true" />Backdrops
       </h2>
@@ -155,7 +156,7 @@ const others = computed(() => props.recordings.slice(0, 8));
       />
     </section>
 
-    <section class="flex flex-col gap-3" aria-labelledby="lib-blur">
+    <section class="tile flex flex-col gap-3" aria-labelledby="lib-blur">
       <h2 id="lib-blur" class="flex items-center gap-2 text-sm font-semibold">
         <EyeOff class="size-4 text-muted-foreground" aria-hidden="true" />Smart Blur
       </h2>
@@ -188,7 +189,7 @@ const others = computed(() => props.recordings.slice(0, 8));
       </div>
     </section>
 
-    <section class="flex flex-col gap-3" aria-labelledby="lib-presets">
+    <section class="tile flex flex-col gap-3" aria-labelledby="lib-presets">
       <h2 id="lib-presets" class="flex items-center gap-2 text-sm font-semibold">
         <Sparkle class="size-4 text-muted-foreground" aria-hidden="true" />Presets
       </h2>
@@ -239,3 +240,13 @@ const others = computed(() => props.recordings.slice(0, 8));
     </section>
   </div>
 </template>
+
+<style scoped>
+/* Each group of the library sits in its own tile, as in the concept */
+.tile {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: color-mix(in oklab, var(--background) 45%, transparent);
+  padding: 0.75rem;
+}
+</style>
