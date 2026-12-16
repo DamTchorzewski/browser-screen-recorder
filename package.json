@@ -25,7 +25,8 @@
     "prepare": "husky",
     "release:package": "node scripts/release-package.mjs",
     "presets:schema": "node scripts/preset-schema.mjs",
-    "readme:media": "node scripts/readme-media.mjs"
+    "readme:shots": "node scripts/readme-shots.mjs",
+    "readme:showcase": "node scripts/readme-showcase.mjs"
   },
   "engines": {
     "node": ">=22.12.0"

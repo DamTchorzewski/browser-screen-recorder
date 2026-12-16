@@ -13,9 +13,7 @@ Auto-zoom on clicks, a smooth cursor, blur that follows secrets, cuts of the qui
   <a href="https://framecraft.damreboot.pl"><img alt="Live demo" src="https://img.shields.io/badge/demo-framecraft.damreboot.pl-ff5e7a?style=flat"></a>
 </p>
 
-<p align="center">
-  <img src="docs/images/hero.gif" alt="FrameCraft: a form being filled in is recorded, Auto-zoom finds the two clicks and adds two zooms, and the styled video plays back zooming in on each click" width="860">
-</p>
+<p align="center"><img src="docs/images/showcase.gif" alt="FrameCraft on a laptop and a phone: the editor zoomed in on a click, recording, export, presets and projects" width="100%"></p>
 
 > **Status:** feature-complete for `v1.0.0` on `develop` (2026-12-15), private until the release. What works is in
 > [docs/status.md](docs/status.md); the scope is in [docs/plan.md](docs/plan.md).
@@ -81,10 +79,6 @@ only static files ([ADR 0001](docs/adr/0001-browser-only-vue-app.md)).
 
 Code, comments, commits and `docs/` are in English; so is the UI.
 
-## Screenshots
-
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshot-dark.png"><img src="docs/images/screenshot-light.png" alt="The FrameCraft studio: recordings, backdrops, Smart Blur and presets on the left, the styled stage zoomed on a form with the timeline and its two zooms below, and the frame, background and window settings on the right" width="900"></picture></p>
-
 ## Quick start
 
 Open **[framecraft.damreboot.pl](https://framecraft.damreboot.pl)** in Chrome or Edge on a computer, or run it:
@@ -112,7 +106,8 @@ everything, Firefox and Safari record and export without the sound of the screen
 | `pnpm deploy:firebase` | builds, deploys to Firebase Hosting, runs `pnpm health`                      |
 | `pnpm health`          | read-only check of the live demo (version, headers, caching, PWA, TLS)       |
 | `pnpm presets:schema`  | rewrites `public/schemas/preset-v1.json` from the Zod schema                 |
-| `pnpm readme:media`    | the hero GIF and the screenshots, from the real app (needs ffmpeg)           |
+| `pnpm readme:shots`    | the README screenshots, from the real app                                    |
+| `pnpm readme:showcase` | the animated README showcase (needs ffmpeg)                                  |
 
 ## Configuration
 
@@ -179,7 +174,7 @@ See [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md). Issues labelled `good fi
 
 ---
 
-<p align="center"><a href="https://damreboot.pl"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/damreboot/company-dark.svg"><img src="docs/images/damreboot/company-light.svg" alt="damreboot.pl: company website" height="36"></picture></a><a href="https://www.linkedin.com/in/damian-tchorzewski-3b2388275/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/damreboot/linkedin-dark.svg"><img src="docs/images/damreboot/linkedin-light.svg" alt="LinkedIn: let's connect" height="36"></picture></a><a href="mailto:damianchabracki@gmail.com"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/damreboot/email-dark.svg"><img src="docs/images/damreboot/email-light.svg" alt="E-mail: write to me" height="36"></picture></a></p>
+<p align="center"><a href="https://damreboot.pl"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/damreboot/company-dark.svg"><img src="docs/images/damreboot/company-light.svg" alt="damreboot.pl: company website" height="36"></picture></a><a href="https://www.linkedin.com/in/damian-tchorzewski-3b2388275/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/damreboot/linkedin-dark.svg"><img src="docs/images/damreboot/linkedin-light.svg" alt="LinkedIn: let's connect" height="36"></picture></a><a href="mailto:damianchabracki@gmail.com"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/damreboot/email-dark.svg"><img src="docs/images/damreboot/email-light.svg" alt="E-mail: write to me" height="36"></picture></a><a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/damreboot/license-dark.svg"><img src="docs/images/damreboot/license-light.svg" alt="MIT License" height="36"></picture></a><a href="https://github.com/DamTchorzewski/browser-screen-recorder/releases"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/damreboot/version-dark.svg"><img src="docs/images/damreboot/version-light.svg" alt="Latest release v1.0.0" height="36"></picture></a></p>
 
 <p align="center">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/damreboot/engineered-dark.svg"><img src="docs/images/damreboot/engineered-light.svg" alt="" height="33" align="middle"></picture> Engineered by <b>Damian Chabracki</b> (DamReboot IT)

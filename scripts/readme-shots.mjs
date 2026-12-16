@@ -1,20 +1,17 @@
-// Makes the README images from the real app: docs/images/hero.gif and screenshot-{light,dark}.png.
+// Raw screenshots for the README showcase from the real app: desktop at 1440x900 scale 2, phone at 390x844 scale 3,
+// dark theme, into .scratch/readme-shots. Then `pnpm readme:showcase` frames them (scripts/readme-showcase.mjs).
 //   pnpm build && pnpm preview        (in another terminal: the production build on port 4181)
-//   pnpm readme:media                 needs ffmpeg on the PATH for the GIF
+//   pnpm readme:shots
 //
 // The screen being "recorded" is a canvas desktop drawn in the page (a form with a cursor that moves, clicks and
-// types, like the e2e fixtures), so the shots show the whole path, record → Auto-zoom → play, with nothing real
-// on the screen. Chromium's fake devices stand in for the camera and the microphone.
+// types, like the e2e fixtures), so nothing real is on the screen. Chromium's fake devices stand in for the camera.
 
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
+import { mkdirSync } from "node:fs";
 import { chromium } from "@playwright/test";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:4181";
-const OUT = "docs/images";
-const VIEW = { width: 1280, height: 800 };
+const OUT = ".scratch/readme-shots";
+mkdirSync(OUT, { recursive: true });
 
 /** The demo desktop: a sign-up form; the cursor fills it in and presses Save. Runs in the page. */
 function fakeDesktop() {
@@ -111,30 +108,28 @@ function fakeDesktop() {
   };
 }
 
-const videoDir = mkdtempSync(path.join(tmpdir(), "framecraft-media-"));
 const browser = await chromium.launch({
   args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
 });
 const context = await browser.newContext({
-  viewport: VIEW,
+  viewport: { width: 1440, height: 900 },
+  deviceScaleFactor: 2,
   colorScheme: "dark",
-  reducedMotion: "no-preference",
   serviceWorkers: "block",
   permissions: ["camera", "microphone"],
-  recordVideo: { dir: videoDir, size: VIEW },
 });
 const page = await context.newPage();
 await page.addInitScript(fakeDesktop);
-const t0 = Date.now();
-const mark = () => (Date.now() - t0) / 1000;
+const shot = (name) => page.screenshot({ path: `${OUT}/${name}.png` });
 
 await page.goto(`${BASE}/record`);
+await page.getByRole("button", { name: "Choose what to share" }).waitFor();
+await page.waitForTimeout(800);
+await shot("desk-record");
 for (const name of ["Camera bubble", "3-second countdown", "Microphone", "Sound from the screen"]) {
   const toggle = page.getByRole("switch", { name });
   if ((await toggle.getAttribute("aria-checked")) === "true") await toggle.click();
 }
-await page.waitForTimeout(600);
-const heroStart = mark();
 await page.getByRole("button", { name: "Choose what to share" }).click();
 await page.waitForTimeout(6500);
 await page.getByRole("button", { name: "Stop and save" }).click();
@@ -144,65 +139,47 @@ await page
   .getByRole("toolbar", { name: "Edit" })
   .getByRole("button", { name: "Auto-zoom" })
   .click();
-const status = page.getByRole("status").filter({ hasText: /zoom|cursor|clicks/ });
-await status.waitFor({ timeout: 60_000 });
 await page.waitForFunction(() => !document.body.innerText.includes("Finding the cursor"), null, {
   timeout: 60_000,
 });
-console.log("Auto-zoom:", await status.first().textContent());
 await page.waitForTimeout(800);
-await page.getByRole("button", { name: "Play", exact: true }).click();
-await page.waitForTimeout(5200);
-const heroEnd = mark();
 const projectUrl = page.url();
-
-// Still shots of the editor in both themes, paused on a zoomed frame.
-for (const scheme of ["dark", "light"]) {
-  await page.emulateMedia({ colorScheme: scheme });
-  await page.evaluate((s) => localStorage.setItem("framecraft:theme", JSON.stringify(s)), scheme);
-  await page.goto(projectUrl);
-  await page.getByRole("toolbar", { name: "Edit" }).waitFor();
-  // Play into the first zoom, where the cursor fills in the form, and stop there.
-  await page.waitForTimeout(1500);
-  await page.getByRole("button", { name: "Play", exact: true }).click();
-  await page.waitForTimeout(2600);
-  await page.getByRole("button", { name: "Pause", exact: true }).click();
-  await page.waitForTimeout(1500);
-  await page.screenshot({ path: `${OUT}/screenshot-${scheme}.png` });
-}
+// The editor paused inside the first zoom, where the cursor fills in the form.
+await page.getByRole("button", { name: "Play", exact: true }).click();
+await page.waitForTimeout(2600);
+await page.getByRole("button", { name: "Pause", exact: true }).click();
+await page.waitForTimeout(1200);
+await shot("desk-editor");
+await page.goto(`${BASE}/`);
+await page.waitForTimeout(1200);
+await shot("desk-projects");
+await page.goto(`${BASE}/presets`);
+await page.waitForTimeout(1200);
+await shot("desk-presets");
+await page.goto(projectUrl);
+await page.getByRole("toolbar", { name: "Edit" }).waitFor();
+await page.waitForTimeout(1200);
+await page.getByRole("button", { name: "Export" }).first().click();
+await page.waitForTimeout(1200);
+await shot("desk-export");
 await context.close();
-await browser.close();
 
-const video = readdirSync(videoDir).find((f) => f.endsWith(".webm"));
-if (!video) throw new Error("no video was recorded");
-const palette = path.join(videoDir, "palette.png");
-const ff = (args) => {
-  const r = spawnSync("ffmpeg", ["-y", "-loglevel", "error", ...args], { stdio: "inherit" });
-  if (r.status !== 0) process.exit(r.status ?? 1);
-};
-const trim = ["-ss", String(heroStart), "-t", String(Math.min(15, heroEnd - heroStart))];
-const filters = "fps=12,scale=860:-1:flags=lanczos";
-ff([
-  ...trim,
-  "-i",
-  path.join(videoDir, video),
-  "-vf",
-  `${filters},palettegen=stats_mode=diff`,
-  palette,
-]);
-ff([
-  ...trim,
-  "-i",
-  path.join(videoDir, video),
-  "-i",
-  palette,
-  "-lavfi",
-  `${filters}[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle`,
-  `${OUT}/hero.gif`,
-]);
-rmSync(videoDir, { recursive: true, force: true });
-const mb = statSync(`${OUT}/hero.gif`).size / 1e6;
-console.log(
-  `hero.gif ${mb.toFixed(2)} MB, ${(heroEnd - heroStart).toFixed(1)} s; screenshots written`,
-);
-if (mb > 8) process.exit(1);
+const phone = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  deviceScaleFactor: 3,
+  isMobile: true,
+  hasTouch: true,
+  colorScheme: "dark",
+  serviceWorkers: "block",
+});
+const mp = await phone.newPage();
+for (const [name, url] of [
+  ["mob-record", "/record"],
+  ["mob-presets", "/presets"],
+]) {
+  await mp.goto(`${BASE}${url}`);
+  await mp.waitForTimeout(1200);
+  await mp.screenshot({ path: `${OUT}/${name}.png` });
+}
+await browser.close();
+console.log("shots written to", OUT);
