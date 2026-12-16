@@ -138,8 +138,9 @@ function onFile(event: Event): void {
 
 <template>
   <div class="flex flex-col divide-y divide-border">
+    <p class="pb-3 text-base font-semibold">Look of the video</p>
     <!-- Frame shape -->
-    <section class="flex flex-col gap-3 pb-5" aria-labelledby="insp-frame">
+    <section class="flex flex-col gap-3 py-5" aria-labelledby="insp-frame">
       <h2 id="insp-frame" class="text-sm font-semibold">Frame</h2>
       <ToggleGroup
         type="single"
