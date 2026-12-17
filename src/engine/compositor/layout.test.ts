@@ -163,3 +163,27 @@ describe("cameraCrop", () => {
     });
   });
 });
+
+describe("camera ring", () => {
+  const cam = { width: 1280, height: 720 };
+  it("draws a ring that scales with the bubble, and none when it is off", () => {
+    const on = computeLayout(style(), FHD, FHD, cam).camera;
+    expect(on?.ring).toBeCloseTo(240 * 0.035);
+    const off = computeLayout(
+      style({ camera: { ...defaultStyle().camera, ring: false } }),
+      FHD,
+      FHD,
+      cam,
+    );
+    expect(off.camera?.ring).toBe(0);
+  });
+
+  it("is on for styles saved before the ring existed", async () => {
+    const { parseStyle } = await import("./style");
+    const old = {
+      ...defaultStyle(),
+      camera: { visible: true, position: "top-left", shape: "circle", size: 200 },
+    };
+    expect(parseStyle(old).camera.ring).toBe(true);
+  });
+});

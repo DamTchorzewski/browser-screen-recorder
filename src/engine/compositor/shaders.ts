@@ -63,6 +63,8 @@ uniform bool u_hasCamera;
 uniform vec4 u_cam;
 uniform float u_camRadius;
 uniform vec4 u_camCrop;
+// Width of the ring around the bubble in output pixels; 0 draws none.
+uniform float u_camRing;
 
 float sdRoundRect(vec2 p, vec4 rect, float r) {
   vec2 halfSize = rect.zw * 0.5;
@@ -181,13 +183,25 @@ void main() {
     }
   }
 
-  // Camera bubble with a small shadow and a hairline edge.
+  // Camera bubble with a small shadow, its ring in the signature colours and a hairline edge.
   if (u_hasCamera) {
     p = v_px;
     float side = u_cam.z;
     float dc = sdRoundRect(p, u_cam, u_camRadius);
-    float camShadow = shadowFalloff(sdRoundRect(p - vec2(0.0, side * 0.03), u_cam, u_camRadius), side * 0.12);
+    float camShadow = shadowFalloff(sdRoundRect(p - vec2(0.0, side * 0.03), u_cam, u_camRadius) - u_camRing, side * 0.12);
     color *= 1.0 - 0.35 * camShadow;
+    if (u_camRing > 0.0) {
+      float ar = clamp(0.5 - (dc - u_camRing), 0.0, 1.0);
+      if (ar > 0.0) {
+        vec2 centre = u_cam.xy + u_cam.zw * 0.5;
+        // Coral at the top left, through pink, to violet at the bottom right.
+        float k = clamp(0.5 + 0.5 * dot(normalize(p - centre + vec2(1e-4)), vec2(0.7071, 0.7071)), 0.0, 1.0);
+        vec3 ringColor = k < 0.5
+          ? mix(vec3(1.0, 0.478, 0.349), vec3(1.0, 0.369, 0.478), k * 2.0)
+          : mix(vec3(1.0, 0.369, 0.478), vec3(0.608, 0.42, 1.0), k * 2.0 - 1.0);
+        color = mix(color, ringColor, ar);
+      }
+    }
     float ac = clamp(0.5 - dc, 0.0, 1.0);
     if (ac > 0.0) {
       vec2 local = (p - u_cam.xy) / u_cam.zw;

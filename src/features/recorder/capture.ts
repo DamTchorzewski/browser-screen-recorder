@@ -1,3 +1,5 @@
+import duckingWorklet from "./ducking.worklet.ts?worker&url";
+
 /** What the user chose to record besides the screen. */
 export interface CaptureOptions {
   camera: boolean;
@@ -6,6 +8,10 @@ export interface CaptureOptions {
   microphoneId: string | null;
   /** Ask for the tab or system audio along with the screen (Chromium shows a checkbox in the picker). */
   systemAudio: boolean;
+  /** Lower the screen sound while the microphone hears you (engine/audio/ducking.ts). */
+  ducking: boolean;
+  /** Gain of the screen sound while you speak (DUCKING_LEVELS). */
+  duckingAmount: number;
 }
 
 export const DEFAULT_CAPTURE: CaptureOptions = {
@@ -14,6 +20,8 @@ export const DEFAULT_CAPTURE: CaptureOptions = {
   microphone: true,
   microphoneId: null,
   systemAudio: true,
+  ducking: true,
+  duckingAmount: 0.25,
 };
 
 /** The streams of one recording, ready for the recorders. */
@@ -21,6 +29,10 @@ export interface Capture {
   /** The screen video plus the mixed audio (system + microphone), if any. */
   screen: MediaStream;
   camera: MediaStream | null;
+  /** The microphone on its own, for the level meter. */
+  microphone: MediaStream | null;
+  /** The gain the screen sound was ducked to while you spoke, or null when it was not ducked. */
+  ducking: number | null;
   /** The raw display track, to notice the browser's own "Stop sharing" button. */
   displayTrack: MediaStreamTrack;
   width: number;
@@ -129,14 +141,40 @@ export async function captureStreams(options: CaptureOptions): Promise<Capture> 
     stopAll(mic);
     throw new CaptureError("The shared screen has no picture.", "screen");
   }
-  const audioSources = [...display.getAudioTracks(), ...(mic?.getAudioTracks() ?? [])];
+  const screenSound = display.getAudioTracks();
+  const micSound = mic?.getAudioTracks() ?? [];
+  const audioSources = [...screenSound, ...micSound];
   let audioContext: AudioContext | null = null;
   let audioTrack: MediaStreamTrack | undefined = audioSources[0];
+  let ducking: number | null = null;
   if (audioSources.length > 1) {
-    audioContext = new AudioContext();
-    const destination = audioContext.createMediaStreamDestination();
-    for (const track of audioSources) {
-      audioContext.createMediaStreamSource(new MediaStream([track])).connect(destination);
+    const context = new AudioContext();
+    audioContext = context;
+    const destination = context.createMediaStreamDestination();
+    const source = (tracks: MediaStreamTrack[]) =>
+      context.createMediaStreamSource(new MediaStream(tracks));
+    let ducker: AudioWorkletNode | null = null;
+    if (options.ducking && screenSound.length && micSound.length) {
+      try {
+        await context.audioWorklet.addModule(duckingWorklet);
+        ducker = new AudioWorkletNode(context, "framecraft-ducker", {
+          numberOfInputs: 2,
+          numberOfOutputs: 1,
+          outputChannelCount: [2],
+          processorOptions: { amount: options.duckingAmount },
+        });
+      } catch {
+        // No audio worklets (an old browser): record the plain mix rather than fail.
+        ducker = null;
+      }
+    }
+    if (ducker) {
+      source(screenSound).connect(ducker, 0, 0);
+      source(micSound).connect(ducker, 0, 1);
+      ducker.connect(destination);
+      ducking = options.duckingAmount;
+    } else {
+      for (const track of audioSources) source([track]).connect(destination);
     }
     audioTrack = destination.stream.getAudioTracks()[0];
   }
@@ -146,6 +184,8 @@ export async function captureStreams(options: CaptureOptions): Promise<Capture> 
   return {
     screen,
     camera,
+    microphone: mic,
+    ducking,
     displayTrack,
     width: settings.width ?? 1920,
     height: settings.height ?? 1080,

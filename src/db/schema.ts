@@ -14,6 +14,8 @@ export interface TrackInfo {
   /** Milliseconds after the start of the screen track at which this track starts (camera sync). */
   offsetMs: number;
   hasAudio: boolean;
+  /** Audio ducking while recording: the gain the screen sound went down to while you spoke. Missing: not ducked. */
+  ducking?: number;
 }
 
 export type ProjectStatus = "recording" | "ready" | "interrupted";
@@ -31,6 +33,8 @@ export interface Project {
   thumbnail?: Blob;
   /** Bytes in OPFS, updated when the recording stops. */
   sizeBytes: number;
+  /** Brought in as a file (Import a video) rather than recorded in this browser. */
+  imported?: boolean;
   /** The look (background, padding, camera bubble). Missing on projects from before M2: read it with parseStyle. */
   style?: ProjectStyle;
   /** The cut: kept segments, speeds and zooms. Missing until the first edit: read it with parseEdit. */

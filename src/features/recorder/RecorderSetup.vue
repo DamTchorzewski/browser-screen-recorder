@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { Camera, Mic, MonitorUp, Timer, Volume2 } from "@lucide/vue";
+import { AudioWaveform, Camera, Mic, MonitorUp, Timer, Volume2 } from "@lucide/vue";
+import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { DUCKING_LEVELS } from "@/engine/audio/ducking";
 import { storeToRefs } from "pinia";
 import { onMounted, ref } from "vue";
 import { Label } from "@/components/ui/label";
@@ -16,7 +19,7 @@ import { useRecorderStore } from "@/stores/recorder";
 import { listDevices } from "./capture";
 
 const recorder = useRecorderStore();
-const { options, useCountdown, busy } = storeToRefs(recorder);
+const { options, useCountdown, busy, micCheck } = storeToRefs(recorder);
 const cameras = ref<MediaDeviceInfo[]>([]);
 const microphones = ref<MediaDeviceInfo[]>([]);
 const DEFAULT = "default-device";
@@ -91,6 +94,48 @@ const deviceLabel = (d: MediaDeviceInfo, i: number, kind: string) => d.label || 
           </SelectItem>
         </SelectContent>
       </Select>
+      <Button
+        v-if="options.microphone"
+        variant="outline"
+        size="sm"
+        class="self-start"
+        :aria-pressed="!!micCheck"
+        @click="micCheck ? recorder.stopMicCheck() : recorder.startMicCheck()"
+      >
+        <Mic aria-hidden="true" />{{ micCheck ? "Stop the check" : "Check the level" }}
+      </Button>
+      <p v-if="micCheck" class="text-sm text-muted-foreground">
+        Speak: the meter in the top bar moves with your voice.
+      </p>
+    </div>
+
+    <div v-if="options.microphone && options.systemAudio" class="flex flex-col gap-2 px-1 py-2">
+      <div class="flex items-center justify-between gap-3">
+        <Label for="opt-ducking" class="flex items-center gap-3 font-normal">
+          <AudioWaveform class="size-5 shrink-0" aria-hidden="true" />
+          Audio ducking
+        </Label>
+        <Switch id="opt-ducking" v-model="options.ducking" aria-describedby="opt-ducking-note" />
+      </div>
+      <p id="opt-ducking-note" class="text-sm text-muted-foreground">
+        Lowers the sound of the screen while you speak, so your voice stays on top.
+      </p>
+      <ToggleGroup
+        v-if="options.ducking"
+        type="single"
+        :model-value="String(options.duckingAmount)"
+        aria-label="How much quieter"
+        @update:model-value="(v) => v && (options.duckingAmount = Number(v))"
+      >
+        <ToggleGroupItem
+          v-for="d in DUCKING_LEVELS"
+          :key="d.value"
+          :value="String(d.value)"
+          :aria-label="`${d.label}, ${d.hint}`"
+        >
+          {{ d.label }}
+        </ToggleGroupItem>
+      </ToggleGroup>
     </div>
 
     <div class="flex flex-col gap-2 px-1 py-2">

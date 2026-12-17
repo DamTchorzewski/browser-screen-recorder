@@ -6,6 +6,7 @@ import { onBeforeRouteLeave, useRouter } from "vue-router";
 import StageFrame from "@/components/StageFrame.vue";
 import { Button } from "@/components/ui/button";
 import RecorderSetup from "@/features/recorder/RecorderSetup.vue";
+import ImportVideoButton from "@/features/projects/ImportVideoButton.vue";
 import { browserEnv, canRecord, probeCapabilities } from "@/lib/capabilities";
 import { formatTimecode } from "@/lib/format";
 import { grabThumbnail } from "@/lib/thumbnail";
@@ -13,6 +14,7 @@ import { useRecorderStore } from "@/stores/recorder";
 
 const capabilities = probeCapabilities(browserEnv());
 const ready = canRecord(capabilities);
+const canCapture = capabilities.find((c) => c.id === "display-capture")?.available ?? false;
 
 const router = useRouter();
 const recorder = useRecorderStore();
@@ -38,6 +40,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   recorder.setThumbnailSource(null);
+  recorder.stopMicCheck();
 });
 onBeforeRouteLeave(() => {
   if (phase.value === "countdown") recorder.cancel();
@@ -74,10 +77,17 @@ const status = computed(() => {
   <div class="mx-auto flex max-w-6xl flex-col gap-8 pt-4">
     <div class="flex flex-col gap-2">
       <h1 class="text-3xl md:text-4xl">Record</h1>
-      <p v-if="!ready" class="max-w-[60ch] text-muted-foreground">
-        This browser is missing a feature recording needs. Use a current Chrome, Edge, Firefox or
-        Safari on a computer.
-      </p>
+      <template v-if="!ready">
+        <p v-if="!canCapture" class="max-w-[60ch] text-muted-foreground">
+          This browser cannot capture the screen: phone and tablet browsers never can. Record with
+          your device's own screen recorder, then import the video here to edit and export it.
+        </p>
+        <p v-else class="max-w-[60ch] text-muted-foreground">
+          This browser is missing a feature recording needs. Use a current Chrome, Edge, Firefox or
+          Safari on a computer, or import a video to edit it.
+        </p>
+        <ImportVideoButton variant="default" class="mt-2 self-start" />
+      </template>
     </div>
 
     <p class="sr-only" role="status" aria-live="polite">{{ status }}</p>

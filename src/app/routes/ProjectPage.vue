@@ -10,6 +10,7 @@ import DeleteProjectDialog from "@/features/projects/DeleteProjectDialog.vue";
 import StudioPreview from "@/features/editor/StudioPreview.vue";
 import LibraryPanel from "@/features/editor/LibraryPanel.vue";
 import StyleInspector from "@/features/editor/StyleInspector.vue";
+import AutoZoomCard from "@/features/editor/AutoZoomCard.vue";
 import TimelinePanel, { type TimelineSelection } from "@/features/editor/TimelinePanel.vue";
 import { usePlayback } from "@/features/editor/usePlayback";
 import { updateZoom } from "@/engine/timeline/edit";
@@ -211,6 +212,15 @@ const size = computed(() => (project.value ? formatBytes(project.value.sizeBytes
         <p v-if="uploadError" role="alert" class="mt-3 text-sm text-destructive">
           {{ uploadError }}
         </p>
+        <section class="mt-5 border-t border-border pt-5" aria-labelledby="insp-auto">
+          <h2 id="insp-auto" class="mb-3 text-sm font-semibold">Auto-zoom and redact</h2>
+          <AutoZoomCard
+            :project="project"
+            :history="history"
+            :auto-zoom="autoZoom"
+            @select-blur="(id) => (selection = { kind: 'blur', id })"
+          />
+        </section>
       </aside>
     </div>
   </template>

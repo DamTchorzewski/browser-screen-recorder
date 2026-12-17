@@ -15,9 +15,13 @@ import {
   Sparkles,
   Trash2,
   Undo2,
+  Maximize,
+  ScanSearch,
   Video,
   ZoomIn,
+  ZoomOut,
 } from "@lucide/vue";
+import { Slider } from "@/components/ui/slider";
 import { onKeyStroke, useResizeObserver } from "@vueuse/core";
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { Button } from "@/components/ui/button";
@@ -36,6 +40,7 @@ import {
   splitAt,
   trimSegment,
   updateZoom,
+  zoomCurve,
   ZOOM_SCALES,
 } from "@/engine/timeline/edit";
 import { addBlur, BLUR_MODES, removeBlur, updateBlur, type BlurMode } from "@/engine/timeline/blur";
@@ -267,11 +272,70 @@ onBeforeUnmount(() => {
 
 const percent = computed(() => (duration.value ? (time.value / duration.value) * 100 : 0));
 
+/** Row heights: ruler, then the tracks in the concept's order (video, audio, auto-zoom, smart blur). */
+const laneTemplate = computed(() => `3rem 2.25rem 2.75rem ${blurLane.value}`);
+const rowTemplate = computed(() => `1.75rem ${laneTemplate.value}`);
+
+/** Preview speeds of the speed chip; the export plays every segment at its own speed. */
+const PREVIEW_RATES = [1, 1.2, 1.5, 2] as const;
+function cycleRate(): void {
+  const i = PREVIEW_RATES.indexOf(props.playback.rate.value as (typeof PREVIEW_RATES)[number]);
+  props.playback.setRate(PREVIEW_RATES[(i + 1) % PREVIEW_RATES.length] ?? 1);
+}
+
+/** Track zoom: how many times wider than the panel the tracks are; they scroll sideways. */
+const trackZoom = ref(1);
+const scroller = ref<HTMLElement | null>(null);
+function setTrackZoom(value: number): void {
+  const el = scroller.value;
+  const next = Math.min(8, Math.max(1, Math.round(value * 10) / 10));
+  if (next === trackZoom.value) return;
+  // Keep the playhead where it is on screen.
+  const before = el ? (percent.value / 100) * el.scrollWidth - el.scrollLeft : 0;
+  trackZoom.value = next;
+  requestAnimationFrame(() => {
+    if (el) el.scrollLeft = (percent.value / 100) * el.scrollWidth - before;
+  });
+}
+/** While playing zoomed in, the tracks scroll so the playhead stays in view. */
+watch(time, () => {
+  const el = scroller.value;
+  if (!el || trackZoom.value <= 1 || !playing.value) return;
+  const x = (percent.value / 100) * el.scrollWidth;
+  if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth * 0.9)
+    el.scrollLeft = x - el.clientWidth * 0.1;
+});
+
+/** The zoom curve: level over time, drawn in a 1000 × 100 box (y 10 at the deepest zoom, 90 at none). */
+const curve = computed(() =>
+  edit.value && duration.value && edit.value.zooms.length
+    ? zoomCurve(edit.value, duration.value, Math.round(200 * trackZoom.value))
+    : null,
+);
+const curveMax = computed(() => Math.max(2, ...(edit.value?.zooms.map((z) => z.scale) ?? [])));
+function curveY(scale: number): number {
+  return 90 - ((scale - 1) / (curveMax.value - 1)) * 80;
+}
+const curvePath = computed(() =>
+  (curve.value?.points ?? [])
+    .map(
+      (p, i) =>
+        `${i ? "L" : "M"}${((p.t / duration.value) * 1000).toFixed(2)},${curveY(p.scale).toFixed(2)}`,
+    )
+    .join(" "),
+);
+const curveFill = computed(() => (curvePath.value ? `${curvePath.value} L1000,100 L0,100 Z` : ""));
+
+function fullscreen(): void {
+  void document.getElementById("studio-stage")?.requestFullscreen();
+}
+
 /** Ruler ticks: a label every 1, 2, 5, 10 or 30 s, whichever gives about eight labels. */
 const ticks = computed(() => {
   const d = duration.value;
   if (!d) return [];
-  const step = [1, 2, 5, 10, 15, 30, 60, 120, 300].find((s) => d / s <= 8) ?? 600;
+  const step =
+    [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find((s) => d / s <= 8 * trackZoom.value) ?? 600;
   const out: { t: number; left: number }[] = [];
   for (let t = 0; t <= d + 1e-6; t += step) out.push({ t, left: (t / d) * 100 });
   return out;
@@ -518,10 +582,57 @@ onKeyStroke(" ", (event) => {
           <SkipForward aria-hidden="true" />
         </Button>
       </div>
-      <span class="font-timecode ml-auto text-sm sm:ml-0">
+      <button
+        type="button"
+        class="font-timecode rounded-md bg-secondary px-2 py-1 text-xs hover:bg-hover"
+        :aria-label="`Preview speed ${playback.rate.value}×, change`"
+        data-testid="preview-rate"
+        @click="cycleRate"
+      >
+        {{ playback.rate.value }}×
+      </button>
+      <span class="font-timecode ml-auto text-sm">
         {{ formatTimecode(shownTime) }}
         <span class="text-muted-foreground">/ {{ formatTimecode(edited) }}</span>
       </span>
+      <div class="hidden items-center gap-1.5 md:flex">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Show less of the recording"
+          :disabled="trackZoom <= 1"
+          @click="setTrackZoom(trackZoom / 1.5)"
+        >
+          <ZoomOut aria-hidden="true" />
+        </Button>
+        <Slider
+          class="w-24"
+          :model-value="[trackZoom]"
+          :min="1"
+          :max="8"
+          :step="0.1"
+          thumb-label="Track zoom"
+          :value-text="`${trackZoom.toFixed(1)} times`"
+          @update:model-value="(v) => setTrackZoom(v?.[0] ?? 1)"
+        />
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Show more detail"
+          :disabled="trackZoom >= 8"
+          @click="setTrackZoom(trackZoom * 1.5)"
+        >
+          <ZoomIn aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Show the stage full screen"
+          @click="fullscreen"
+        >
+          <Maximize aria-hidden="true" />
+        </Button>
+      </div>
     </div>
 
     <div
@@ -716,278 +827,305 @@ onKeyStroke(" ", (event) => {
     </p>
 
     <div
-      class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5"
-      :style="{ gridTemplateRows: `1.75rem 3rem 1.75rem ${blurLane} 2.25rem` }"
+      class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5"
+      :style="{ gridTemplateRows: rowTemplate }"
     >
-      <!-- Ruler and position slider -->
       <span aria-hidden="true" />
-      <div class="relative h-7">
-        <div class="absolute inset-x-0 top-0 h-4" aria-hidden="true">
-          <span
-            v-for="tick in ticks"
-            :key="tick.t"
-            class="font-timecode absolute top-0 -translate-x-1/2 text-2xs text-muted-foreground first:translate-x-0"
-            :style="{ left: `${tick.left}%` }"
-            >{{ formatTimecode(tick.t, 0) }}</span
-          >
-        </div>
-        <input
-          type="range"
-          class="scrubber absolute inset-x-0 bottom-0 h-3 w-full"
-          min="0"
-          :max="duration"
-          step="0.01"
-          :value="time"
-          aria-label="Position"
-          :aria-valuetext="formatTimecode(time)"
-          :disabled="!playback.screen.value"
-          @input="playback.seek(Number(($event.target as HTMLInputElement).value))"
-        />
-      </div>
-
-      <span class="flex items-center gap-2 text-xs text-muted-foreground">
-        <Video class="size-3.5" aria-hidden="true" />Video
-      </span>
       <div
-        ref="lanes"
-        class="relative row-span-4 grid cursor-ew-resize touch-none gap-1.5"
-        :style="{ gridTemplateRows: `3rem 1.75rem ${blurLane} 2.25rem` }"
-        @pointerdown="onDown"
-        @pointermove="onMove"
-        @pointerup="onUp"
-        @pointercancel="onUp"
+        ref="scroller"
+        class="row-span-5 overflow-x-auto overflow-y-hidden pb-1"
+        :class="{ 'scroll-thin': trackZoom > 1 }"
+        data-testid="timeline-scroller"
       >
-        <div class="relative h-12">
-          <canvas ref="film" class="h-12 w-full rounded-md" aria-hidden="true" />
-          <!-- Cut parts: hatched over the filmstrip -->
-          <span
-            v-for="c in cuts"
-            :key="`cut-${c.start}`"
-            class="cut pointer-events-none absolute inset-y-0"
-            :style="{ left: `${pct(c.start)}%`, width: `${pct(c.end - c.start)}%` }"
-            aria-hidden="true"
-          />
-          <!-- Kept segments -->
-          <div
-            v-for="(s, i) in edit?.segments ?? []"
-            :key="s.id"
-            class="group/seg absolute inset-y-0"
-            :style="{ left: `${pct(s.start)}%`, width: `${pct(s.end - s.start)}%` }"
-          >
-            <button
-              type="button"
-              class="absolute inset-0 rounded-md ring-2 ring-primary/50 transition-shadow outline-none ring-inset hover:ring-primary focus-visible:ring-[3px] focus-visible:ring-ring aria-pressed:ring-[3px] aria-pressed:ring-primary"
-              :aria-pressed="selection?.kind === 'segment' && selection.id === s.id"
-              :aria-label="`Segment ${i + 1}, ${formatTimecode(s.start)} to ${formatTimecode(s.end)}, ${s.speed}×`"
-              @click="selection = { kind: 'segment', id: s.id }"
+        <div
+          class="relative grid gap-y-1.5"
+          :style="{ width: `${trackZoom * 100}%`, gridTemplateRows: rowTemplate }"
+        >
+          <!-- Ruler and position slider -->
+          <div class="relative h-7">
+            <div class="absolute inset-x-0 top-0 h-4" aria-hidden="true">
+              <span
+                v-for="tick in ticks"
+                :key="tick.t"
+                class="font-timecode absolute top-0 -translate-x-1/2 text-2xs text-muted-foreground first:translate-x-0"
+                :style="{ left: `${tick.left}%` }"
+                >{{ formatTimecode(tick.t, 0) }}</span
+              >
+            </div>
+            <input
+              type="range"
+              class="scrubber absolute inset-x-0 bottom-0 h-3 w-full"
+              min="0"
+              :max="duration"
+              step="0.01"
+              :value="time"
+              aria-label="Position"
+              :aria-valuetext="formatTimecode(time)"
+              :disabled="!playback.screen.value"
+              @input="playback.seek(Number(($event.target as HTMLInputElement).value))"
             />
+          </div>
+          <div
+            ref="lanes"
+            class="relative row-span-4 grid cursor-ew-resize touch-none gap-y-1.5"
+            :style="{ gridTemplateRows: laneTemplate }"
+            @pointerdown="onDown"
+            @pointermove="onMove"
+            @pointerup="onUp"
+            @pointercancel="onUp"
+          >
+            <div class="relative h-12">
+              <canvas ref="film" class="h-12 w-full rounded-md" aria-hidden="true" />
+              <!-- Cut parts: hatched over the filmstrip -->
+              <span
+                v-for="c in cuts"
+                :key="`cut-${c.start}`"
+                class="cut pointer-events-none absolute inset-y-0"
+                :style="{ left: `${pct(c.start)}%`, width: `${pct(c.end - c.start)}%` }"
+                aria-hidden="true"
+              />
+              <!-- Kept segments -->
+              <div
+                v-for="(s, i) in edit?.segments ?? []"
+                :key="s.id"
+                class="group/seg absolute inset-y-0"
+                :style="{ left: `${pct(s.start)}%`, width: `${pct(s.end - s.start)}%` }"
+              >
+                <button
+                  type="button"
+                  class="absolute inset-0 rounded-md ring-2 ring-primary/50 transition-shadow outline-none ring-inset hover:ring-primary focus-visible:ring-[3px] focus-visible:ring-ring aria-pressed:ring-[3px] aria-pressed:ring-primary"
+                  :aria-pressed="selection?.kind === 'segment' && selection.id === s.id"
+                  :aria-label="`Segment ${i + 1}, ${formatTimecode(s.start)} to ${formatTimecode(s.end)}, ${s.speed}×`"
+                  @click="selection = { kind: 'segment', id: s.id }"
+                />
+                <span
+                  v-if="s.speed !== 1"
+                  class="font-timecode pointer-events-none absolute top-1 left-1.5 rounded-sm bg-[#16131d]/80 px-1 text-2xs text-white"
+                  aria-hidden="true"
+                  >{{ s.speed }}×</span
+                >
+                <span
+                  role="slider"
+                  tabindex="0"
+                  class="handle handle-start"
+                  :aria-label="`Start of segment ${i + 1}`"
+                  :aria-valuemin="0"
+                  :aria-valuemax="duration"
+                  :aria-valuenow="Number(s.start.toFixed(2))"
+                  :aria-valuetext="formatTimecode(s.start)"
+                  @pointerdown="startDrag($event, { kind: 'trim', id: s.id, edge: 'start' })"
+                  @pointermove="moveDrag"
+                  @pointerup="endDrag"
+                  @pointercancel="endDrag"
+                  @keydown="nudgeTrim($event, s.id, 'start')"
+                  @keyup="history.endGroup()"
+                />
+                <span
+                  role="slider"
+                  tabindex="0"
+                  class="handle handle-end"
+                  :aria-label="`End of segment ${i + 1}`"
+                  :aria-valuemin="0"
+                  :aria-valuemax="duration"
+                  :aria-valuenow="Number(s.end.toFixed(2))"
+                  :aria-valuetext="formatTimecode(s.end)"
+                  @pointerdown="startDrag($event, { kind: 'trim', id: s.id, edge: 'end' })"
+                  @pointermove="moveDrag"
+                  @pointerup="endDrag"
+                  @pointercancel="endDrag"
+                  @keydown="nudgeTrim($event, s.id, 'end')"
+                  @keyup="history.endGroup()"
+                />
+              </div>
+            </div>
+
+            <div class="relative h-9 rounded-md bg-secondary">
+              <canvas v-if="hasAudio" ref="wave" class="h-full w-full" aria-hidden="true" />
+              <span
+                v-else
+                class="absolute inset-0 grid place-items-center text-xs text-muted-foreground"
+                >No sound recorded</span
+              >
+            </div>
+            <!-- Zoom lane -->
+            <div class="relative h-11 rounded-md bg-secondary">
+              <!-- The zoom level along the recording: the curve, with a diamond where a zoom settles or leaves. -->
+              <svg
+                v-if="curve"
+                class="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+                viewBox="0 0 1000 100"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                data-testid="zoom-curve"
+              >
+                <path :d="curveFill" class="curve-fill" />
+                <path :d="curvePath" class="curve-line" vector-effect="non-scaling-stroke" />
+              </svg>
+              <span
+                v-for="(k, i) in curve?.keys ?? []"
+                :key="`key-${i}`"
+                class="diamond pointer-events-none absolute"
+                :class="{ 'diamond-on': k.scale > 1 }"
+                :style="{ left: `${pct(k.t)}%`, top: `${curveY(k.scale)}%` }"
+                aria-hidden="true"
+              />
+              <span
+                v-if="!edit?.zooms.length"
+                class="pointer-events-none absolute inset-0 flex items-center px-2 text-2xs text-muted-foreground"
+                >Press Z or Add zoom to zoom in at the playhead</span
+              >
+              <div
+                v-for="(z, i) in edit?.zooms ?? []"
+                :key="z.id"
+                class="absolute inset-y-0"
+                :style="{ left: `${pct(z.start)}%`, width: `${pct(z.end - z.start)}%` }"
+              >
+                <button
+                  type="button"
+                  class="zoom absolute inset-0 flex cursor-grab items-end justify-center rounded-md pb-0.5 text-2xs font-semibold text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring active:cursor-grabbing aria-pressed:ring-2 aria-pressed:ring-foreground"
+                  :aria-pressed="selection?.kind === 'zoom' && selection.id === z.id"
+                  :aria-label="`Zoom ${i + 1}, ${z.scale}×, ${formatTimecode(z.start)} to ${formatTimecode(z.end)}`"
+                  @click="selection = { kind: 'zoom', id: z.id }"
+                  @pointerdown="
+                    startDrag($event, {
+                      kind: 'zoom-move',
+                      id: z.id,
+                      grab: timeAt($event) - z.start,
+                      length: z.end - z.start,
+                    })
+                  "
+                  @pointermove="moveDrag"
+                  @pointerup="endDrag"
+                  @pointercancel="endDrag"
+                >
+                  <span class="font-timecode pointer-events-none truncate px-2"
+                    >{{ z.scale }}×</span
+                  >
+                </button>
+                <span
+                  role="slider"
+                  tabindex="0"
+                  class="handle handle-start"
+                  :class="{ 'handle-inside': touchesPrevious(i) }"
+                  :aria-label="`Start of zoom ${i + 1}`"
+                  :aria-valuemin="0"
+                  :aria-valuemax="duration"
+                  :aria-valuenow="Number(z.start.toFixed(2))"
+                  :aria-valuetext="formatTimecode(z.start)"
+                  @pointerdown="startDrag($event, { kind: 'zoom-edge', id: z.id, edge: 'start' })"
+                  @pointermove="moveDrag"
+                  @pointerup="endDrag"
+                  @pointercancel="endDrag"
+                  @keydown="nudgeZoom($event, z.id, 'start')"
+                  @keyup="history.endGroup()"
+                />
+                <span
+                  role="slider"
+                  tabindex="0"
+                  class="handle handle-end"
+                  :class="{ 'handle-inside': touchesNext(i) }"
+                  :aria-label="`End of zoom ${i + 1}`"
+                  :aria-valuemin="0"
+                  :aria-valuemax="duration"
+                  :aria-valuenow="Number(z.end.toFixed(2))"
+                  :aria-valuetext="formatTimecode(z.end)"
+                  @pointerdown="startDrag($event, { kind: 'zoom-edge', id: z.id, edge: 'end' })"
+                  @pointermove="moveDrag"
+                  @pointerup="endDrag"
+                  @pointercancel="endDrag"
+                  @keydown="nudgeZoom($event, z.id, 'end')"
+                  @keyup="history.endGroup()"
+                />
+              </div>
+            </div>
+
+            <!-- Smart Blur lane -->
+            <div class="relative rounded-md bg-secondary" :style="{ height: blurLane }">
+              <span
+                v-if="!edit?.blurs.length"
+                class="pointer-events-none absolute inset-0 flex items-center px-2 text-2xs text-muted-foreground"
+                >Press B or Add blur to hide something on screen</span
+              >
+              <div
+                v-for="(b, i) in edit?.blurs ?? []"
+                :key="b.id"
+                class="absolute h-7"
+                :style="{
+                  left: `${pct(b.start)}%`,
+                  width: `${pct(b.end - b.start)}%`,
+                  top: `${(blurRows.rows.get(b.id) ?? 0) * 1.75}rem`,
+                }"
+              >
+                <button
+                  type="button"
+                  class="blur-region absolute inset-0 flex cursor-grab items-center justify-center gap-1 rounded-md text-2xs font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring active:cursor-grabbing aria-pressed:ring-2 aria-pressed:ring-foreground"
+                  :aria-pressed="selection?.kind === 'blur' && selection.id === b.id"
+                  :aria-label="`Blur ${i + 1}, ${MODE_LABELS[b.mode]}${b.tracked ? ', follows its content' : ''}, ${formatTimecode(b.start)} to ${formatTimecode(b.end)}`"
+                  @click="selection = { kind: 'blur', id: b.id }"
+                  @pointerdown="
+                    startDrag($event, {
+                      kind: 'blur-move',
+                      id: b.id,
+                      grab: timeAt($event) - b.start,
+                      length: b.end - b.start,
+                    })
+                  "
+                  @pointermove="moveDrag"
+                  @pointerup="endDrag"
+                  @pointercancel="endDrag"
+                >
+                  <Crosshair v-if="b.tracked" class="size-3 shrink-0" aria-hidden="true" />
+                  <span class="pointer-events-none truncate">{{ MODE_LABELS[b.mode] }}</span>
+                </button>
+                <span
+                  role="slider"
+                  tabindex="0"
+                  class="handle handle-start"
+                  :aria-label="`Start of blur ${i + 1}`"
+                  :aria-valuemin="0"
+                  :aria-valuemax="duration"
+                  :aria-valuenow="Number(b.start.toFixed(2))"
+                  :aria-valuetext="formatTimecode(b.start)"
+                  @pointerdown="startDrag($event, { kind: 'blur-edge', id: b.id, edge: 'start' })"
+                  @pointermove="moveDrag"
+                  @pointerup="endDrag"
+                  @pointercancel="endDrag"
+                  @keydown="nudgeBlur($event, b.id, 'start')"
+                  @keyup="history.endGroup()"
+                />
+                <span
+                  role="slider"
+                  tabindex="0"
+                  class="handle handle-end"
+                  :aria-label="`End of blur ${i + 1}`"
+                  :aria-valuemin="0"
+                  :aria-valuemax="duration"
+                  :aria-valuenow="Number(b.end.toFixed(2))"
+                  :aria-valuetext="formatTimecode(b.end)"
+                  @pointerdown="startDrag($event, { kind: 'blur-edge', id: b.id, edge: 'end' })"
+                  @pointermove="moveDrag"
+                  @pointerup="endDrag"
+                  @pointercancel="endDrag"
+                  @keydown="nudgeBlur($event, b.id, 'end')"
+                  @keyup="history.endGroup()"
+                />
+              </div>
+            </div>
+
+            <!-- Playhead -->
             <span
-              v-if="s.speed !== 1"
-              class="font-timecode pointer-events-none absolute top-1 left-1.5 rounded-sm bg-[#16131d]/80 px-1 text-2xs text-white"
+              class="pointer-events-none absolute -top-2 -bottom-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground shadow-[0_0_0_1px_var(--stage)]"
+              :style="{ left: `${percent}%` }"
               aria-hidden="true"
-              >{{ s.speed }}×</span
-            >
-            <span
-              role="slider"
-              tabindex="0"
-              class="handle handle-start"
-              :aria-label="`Start of segment ${i + 1}`"
-              :aria-valuemin="0"
-              :aria-valuemax="duration"
-              :aria-valuenow="Number(s.start.toFixed(2))"
-              :aria-valuetext="formatTimecode(s.start)"
-              @pointerdown="startDrag($event, { kind: 'trim', id: s.id, edge: 'start' })"
-              @pointermove="moveDrag"
-              @pointerup="endDrag"
-              @pointercancel="endDrag"
-              @keydown="nudgeTrim($event, s.id, 'start')"
-              @keyup="history.endGroup()"
-            />
-            <span
-              role="slider"
-              tabindex="0"
-              class="handle handle-end"
-              :aria-label="`End of segment ${i + 1}`"
-              :aria-valuemin="0"
-              :aria-valuemax="duration"
-              :aria-valuenow="Number(s.end.toFixed(2))"
-              :aria-valuetext="formatTimecode(s.end)"
-              @pointerdown="startDrag($event, { kind: 'trim', id: s.id, edge: 'end' })"
-              @pointermove="moveDrag"
-              @pointerup="endDrag"
-              @pointercancel="endDrag"
-              @keydown="nudgeTrim($event, s.id, 'end')"
-              @keyup="history.endGroup()"
             />
           </div>
         </div>
-
-        <!-- Zoom lane -->
-        <div class="relative h-7 rounded-md bg-secondary">
-          <span
-            v-if="!edit?.zooms.length"
-            class="pointer-events-none absolute inset-0 flex items-center px-2 text-2xs text-muted-foreground"
-            >Press Z or Add zoom to zoom in at the playhead</span
-          >
-          <div
-            v-for="(z, i) in edit?.zooms ?? []"
-            :key="z.id"
-            class="absolute inset-y-0"
-            :style="{ left: `${pct(z.start)}%`, width: `${pct(z.end - z.start)}%` }"
-          >
-            <button
-              type="button"
-              class="zoom absolute inset-0 flex cursor-grab items-center justify-center rounded-md text-2xs font-semibold text-accent-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring active:cursor-grabbing aria-pressed:ring-2 aria-pressed:ring-foreground"
-              :aria-pressed="selection?.kind === 'zoom' && selection.id === z.id"
-              :aria-label="`Zoom ${i + 1}, ${z.scale}×, ${formatTimecode(z.start)} to ${formatTimecode(z.end)}`"
-              @click="selection = { kind: 'zoom', id: z.id }"
-              @pointerdown="
-                startDrag($event, {
-                  kind: 'zoom-move',
-                  id: z.id,
-                  grab: timeAt($event) - z.start,
-                  length: z.end - z.start,
-                })
-              "
-              @pointermove="moveDrag"
-              @pointerup="endDrag"
-              @pointercancel="endDrag"
-            >
-              <span class="font-timecode pointer-events-none truncate px-2">{{ z.scale }}×</span>
-            </button>
-            <span
-              role="slider"
-              tabindex="0"
-              class="handle handle-start"
-              :class="{ 'handle-inside': touchesPrevious(i) }"
-              :aria-label="`Start of zoom ${i + 1}`"
-              :aria-valuemin="0"
-              :aria-valuemax="duration"
-              :aria-valuenow="Number(z.start.toFixed(2))"
-              :aria-valuetext="formatTimecode(z.start)"
-              @pointerdown="startDrag($event, { kind: 'zoom-edge', id: z.id, edge: 'start' })"
-              @pointermove="moveDrag"
-              @pointerup="endDrag"
-              @pointercancel="endDrag"
-              @keydown="nudgeZoom($event, z.id, 'start')"
-              @keyup="history.endGroup()"
-            />
-            <span
-              role="slider"
-              tabindex="0"
-              class="handle handle-end"
-              :class="{ 'handle-inside': touchesNext(i) }"
-              :aria-label="`End of zoom ${i + 1}`"
-              :aria-valuemin="0"
-              :aria-valuemax="duration"
-              :aria-valuenow="Number(z.end.toFixed(2))"
-              :aria-valuetext="formatTimecode(z.end)"
-              @pointerdown="startDrag($event, { kind: 'zoom-edge', id: z.id, edge: 'end' })"
-              @pointermove="moveDrag"
-              @pointerup="endDrag"
-              @pointercancel="endDrag"
-              @keydown="nudgeZoom($event, z.id, 'end')"
-              @keyup="history.endGroup()"
-            />
-          </div>
-        </div>
-
-        <!-- Smart Blur lane -->
-        <div class="relative rounded-md bg-secondary" :style="{ height: blurLane }">
-          <span
-            v-if="!edit?.blurs.length"
-            class="pointer-events-none absolute inset-0 flex items-center px-2 text-2xs text-muted-foreground"
-            >Press B or Add blur to hide something on screen</span
-          >
-          <div
-            v-for="(b, i) in edit?.blurs ?? []"
-            :key="b.id"
-            class="absolute h-7"
-            :style="{
-              left: `${pct(b.start)}%`,
-              width: `${pct(b.end - b.start)}%`,
-              top: `${(blurRows.rows.get(b.id) ?? 0) * 1.75}rem`,
-            }"
-          >
-            <button
-              type="button"
-              class="blur-region absolute inset-0 flex cursor-grab items-center justify-center gap-1 rounded-md text-2xs font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring active:cursor-grabbing aria-pressed:ring-2 aria-pressed:ring-foreground"
-              :aria-pressed="selection?.kind === 'blur' && selection.id === b.id"
-              :aria-label="`Blur ${i + 1}, ${MODE_LABELS[b.mode]}${b.tracked ? ', follows its content' : ''}, ${formatTimecode(b.start)} to ${formatTimecode(b.end)}`"
-              @click="selection = { kind: 'blur', id: b.id }"
-              @pointerdown="
-                startDrag($event, {
-                  kind: 'blur-move',
-                  id: b.id,
-                  grab: timeAt($event) - b.start,
-                  length: b.end - b.start,
-                })
-              "
-              @pointermove="moveDrag"
-              @pointerup="endDrag"
-              @pointercancel="endDrag"
-            >
-              <Crosshair v-if="b.tracked" class="size-3 shrink-0" aria-hidden="true" />
-              <span class="pointer-events-none truncate">{{ MODE_LABELS[b.mode] }}</span>
-            </button>
-            <span
-              role="slider"
-              tabindex="0"
-              class="handle handle-start"
-              :aria-label="`Start of blur ${i + 1}`"
-              :aria-valuemin="0"
-              :aria-valuemax="duration"
-              :aria-valuenow="Number(b.start.toFixed(2))"
-              :aria-valuetext="formatTimecode(b.start)"
-              @pointerdown="startDrag($event, { kind: 'blur-edge', id: b.id, edge: 'start' })"
-              @pointermove="moveDrag"
-              @pointerup="endDrag"
-              @pointercancel="endDrag"
-              @keydown="nudgeBlur($event, b.id, 'start')"
-              @keyup="history.endGroup()"
-            />
-            <span
-              role="slider"
-              tabindex="0"
-              class="handle handle-end"
-              :aria-label="`End of blur ${i + 1}`"
-              :aria-valuemin="0"
-              :aria-valuemax="duration"
-              :aria-valuenow="Number(b.end.toFixed(2))"
-              :aria-valuetext="formatTimecode(b.end)"
-              @pointerdown="startDrag($event, { kind: 'blur-edge', id: b.id, edge: 'end' })"
-              @pointermove="moveDrag"
-              @pointerup="endDrag"
-              @pointercancel="endDrag"
-              @keydown="nudgeBlur($event, b.id, 'end')"
-              @keyup="history.endGroup()"
-            />
-          </div>
-        </div>
-
-        <div class="relative h-9 rounded-md bg-secondary">
-          <canvas v-if="hasAudio" ref="wave" class="h-full w-full" aria-hidden="true" />
-          <span
-            v-else
-            class="absolute inset-0 grid place-items-center text-xs text-muted-foreground"
-            >No sound recorded</span
-          >
-        </div>
-        <!-- Playhead -->
-        <span
-          class="pointer-events-none absolute -top-2 -bottom-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground shadow-[0_0_0_1px_var(--stage)]"
-          :style="{ left: `${percent}%` }"
-          aria-hidden="true"
-        />
       </div>
-      <span class="flex items-center gap-2 text-xs text-muted-foreground">
-        <ZoomIn class="size-3.5" aria-hidden="true" />Zoom
-      </span>
-      <span class="flex items-center gap-2 self-start pt-1.5 text-xs text-muted-foreground">
-        <EyeOff class="size-3.5" aria-hidden="true" />Blur
-      </span>
-      <span class="flex items-center gap-2 text-xs text-muted-foreground">
-        <AudioLines class="size-3.5" aria-hidden="true" />Audio
+      <span class="lane-label"> <Video class="size-3.5" aria-hidden="true" />Video </span>
+      <span class="lane-label"> <AudioLines class="size-3.5" aria-hidden="true" />Audio </span>
+      <span class="lane-label"> <ScanSearch class="size-3.5" aria-hidden="true" />Auto-zoom </span>
+      <span class="lane-label self-start pt-1.5">
+        <EyeOff class="size-3.5" aria-hidden="true" />Smart Blur
       </span>
     </div>
   </section>
@@ -1088,8 +1226,39 @@ onKeyStroke(" ", (event) => {
     0 0 0 2px var(--card),
     0 0 0 4px var(--ring);
 }
+/* Zoom blocks: a light accent wash under the curve, so the curve stays the thing to read. */
 .zoom {
+  background: color-mix(in oklab, var(--accent) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 45%, transparent);
+}
+.curve-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.curve-fill {
+  fill: color-mix(in oklab, var(--accent) 14%, transparent);
+}
+.diamond {
+  width: 9px;
+  height: 9px;
+  translate: -50% -50%;
+  rotate: 45deg;
+  border-radius: 2px;
+  background: var(--card);
+  box-shadow: 0 0 0 1.5px var(--muted-foreground);
+}
+.diamond-on {
   background: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--card);
+}
+.lane-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  white-space: nowrap;
 }
 /* Blur regions: the neutral track colour from DESIGN.md, hatched like frosted glass, with ink text. */
 .blur-region {

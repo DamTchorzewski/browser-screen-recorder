@@ -20,7 +20,8 @@ export interface FrameLayout {
   window: Rect;
   radius: number;
   shadow: { blur: number; offsetY: number; opacity: number };
-  camera: { rect: Rect; radius: number } | null;
+  /** The bubble, its corner radius and the width of its ring (0: no ring), drawn outside the rect. */
+  camera: { rect: Rect; radius: number; ring: number } | null;
 }
 
 /** The ratio of each aspect preset; `source` keeps the recording's own. */
@@ -121,7 +122,7 @@ export function computeLayout(
         : style.camera.shape === "rounded"
           ? side * 0.22
           : 0;
-    cam = { rect, radius: camRadius };
+    cam = { rect, radius: camRadius, ring: style.camera.ring ? Math.max(2, side * 0.035) : 0 };
   }
 
   return {

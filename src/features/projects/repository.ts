@@ -61,6 +61,52 @@ export class ProjectRepository {
     });
   }
 
+  /**
+   * A video recorded elsewhere (a phone's own screen recorder, another app) as a project: the file is stored as
+   * the screen track, unchanged, and the project is ready to edit and export.
+   */
+  async importVideo(
+    file: Blob & { name?: string },
+    video: {
+      mimeType: string;
+      width: number;
+      height: number;
+      durationMs: number;
+      hasAudio: boolean;
+    },
+  ): Promise<Project> {
+    const now = this.now();
+    const base = (file.name ?? "").replace(/\.[^.]+$/, "").trim();
+    const project: Project = {
+      id: this.newId(),
+      name: (base || defaultProjectName(new Date(now))).slice(0, 120),
+      status: "ready",
+      createdAt: now,
+      updatedAt: now,
+      durationMs: video.durationMs,
+      tracks: [
+        {
+          kind: "screen",
+          mimeType: video.mimeType,
+          width: video.width,
+          height: video.height,
+          offsetMs: 0,
+          hasAudio: video.hasAudio,
+        },
+      ],
+      sizeBytes: file.size,
+      imported: true,
+    };
+    await this.media.writeChunk(project.id, "screen", 0, file);
+    try {
+      await this.db.projects.add(project);
+    } catch (e) {
+      await this.media.deleteProject(project.id);
+      throw e;
+    }
+    return project;
+  }
+
   async setThumbnail(id: string, thumbnail: Blob): Promise<void> {
     await this.db.projects.update(id, { thumbnail });
   }

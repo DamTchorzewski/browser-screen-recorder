@@ -39,17 +39,39 @@ export const zoomSchema = z
     /** The point to zoom into, as a fraction of the output frame (0.5, 0.5 is the middle). */
     x: z.number().min(0).max(1),
     y: z.number().min(0).max(1),
+    /** Added by Auto-zoom: the Auto-zoom switch removes these, its Scale sets their level. */
+    auto: z.boolean().optional(),
   })
   .refine((s) => s.end > s.start, "a zoom ends after it starts");
+
+/** Response steps of the Auto-zoom card: seconds a zoom takes to move in and out. */
+export const ZOOM_RESPONSES = [
+  { value: 0.3, label: "Snappy" },
+  { value: 0.6, label: "Smooth" },
+  { value: 1, label: "Gentle" },
+] as const;
+
+/** How zooms move: the Auto-zoom card. Missing on edits from before the second concept pass. */
+export const autoZoomSchema = z.object({
+  /** Level of the zooms Auto-zoom adds; null picks it from how far apart the clicks are. */
+  scale: z.number().min(1).max(4).nullable(),
+  /** Seconds a zoom takes to move in and out. */
+  ramp: z.number().min(0.1).max(2),
+  /** While zoomed in, the view follows the cursor instead of staying on its aim. */
+  follow: z.boolean(),
+});
+export type AutoZoomOptions = z.infer<typeof autoZoomSchema>;
+export const DEFAULT_AUTO_ZOOM: AutoZoomOptions = { scale: null, ramp: ZOOM_RAMP, follow: false };
 
 export const editSchema = z.object({
   segments: z.array(segmentSchema).min(1),
   zooms: z.array(zoomSchema),
   /** Smart Blur regions (blur.ts); missing on edits from before M6. */
   blurs: z.array(blurSchema).default([]),
+  autoZoom: autoZoomSchema.optional(),
 });
 /** The cut alone, so one broken blur region cannot throw the whole edit away. */
-const cutSchema = editSchema.omit({ blurs: true });
+const cutSchema = editSchema.omit({ blurs: true, autoZoom: true });
 
 export type Segment = z.infer<typeof segmentSchema>;
 export type Zoom = z.infer<typeof zoomSchema>;
@@ -88,7 +110,13 @@ export function parseEdit(value: unknown, duration: number): Edit {
   const segments = clipSorted(parsed.data.segments, duration);
   if (segments.length === 0) return defaultEdit(duration);
   const blurs = parseBlurs((value as { blurs?: unknown }).blurs, duration);
-  return { segments, zooms: clipSorted(parsed.data.zooms, duration), blurs };
+  const options = autoZoomSchema.safeParse((value as { autoZoom?: unknown }).autoZoom);
+  return {
+    segments,
+    zooms: clipSorted(parsed.data.zooms, duration),
+    blurs,
+    ...(options.success ? { autoZoom: options.data } : {}),
+  };
 }
 
 function clipSorted<T extends { start: number; end: number }>(items: T[], duration: number): T[] {
@@ -270,7 +298,7 @@ export function zoomAt(edit: Edit, source: number): ZoomState {
   const index = edit.zooms.findIndex((z) => source >= z.start && source < z.end);
   const z = edit.zooms[index];
   if (!z) return NO_ZOOM;
-  const ramp = Math.min(ZOOM_RAMP, (z.end - z.start) / 2);
+  const ramp = Math.min(autoZoomOf(edit).ramp, (z.end - z.start) / 2);
   const target: ZoomState = { scale: z.scale, x: z.x, y: z.y };
   const prev = edit.zooms[index - 1];
   const next = edit.zooms[index + 1];
@@ -284,6 +312,66 @@ export function zoomAt(edit: Edit, source: number): ZoomState {
     return mixZoom(target, NO_ZOOM, easeInOutCubic(1 - outOf / ramp));
   }
   return target;
+}
+
+/** The Auto-zoom options of an edit, with the defaults filled in. */
+export function autoZoomOf(edit: Edit): AutoZoomOptions {
+  return edit.autoZoom ?? DEFAULT_AUTO_ZOOM;
+}
+
+/** Changes the Auto-zoom options; a new scale also sets the level of every zoom Auto-zoom added. */
+export function setAutoZoom(edit: Edit, patch: Partial<AutoZoomOptions>): Edit {
+  const next = { ...autoZoomOf(edit), ...patch };
+  next.ramp = clamp(next.ramp, 0.1, 2);
+  if (next.scale !== null) next.scale = clamp(next.scale, 1, 4);
+  const scale = next.scale;
+  const zooms =
+    patch.scale !== undefined && scale !== null
+      ? edit.zooms.map((z) => (z.auto ? { ...z, scale } : z))
+      : edit.zooms;
+  return { ...edit, zooms, autoZoom: next };
+}
+
+/** Removes the zooms Auto-zoom added; the ones made by hand stay. */
+export function removeAutoZooms(edit: Edit): Edit {
+  const zooms = edit.zooms.filter((z) => !z.auto);
+  return zooms.length === edit.zooms.length ? edit : { ...edit, zooms };
+}
+
+/**
+ * Follows a point while zoomed in: the zoom keeps its scale and ramps, but looks at `focus` (a point of the
+ * output frame) instead of its own aim, as much as it is zoomed in.
+ */
+export function followFocus(state: ZoomState, focus: { x: number; y: number } | null): ZoomState {
+  if (!focus || state.scale <= 1) return state;
+  return { ...state, x: clamp(focus.x, 0, 1), y: clamp(focus.y, 0, 1) };
+}
+
+/**
+ * The zoom level along the recording, for drawing the curve on the timeline: `samples` evenly spaced values
+ * from 0 to `duration`, plus the keys where a zoom has finished moving in or starts moving out.
+ */
+export function zoomCurve(
+  edit: Edit,
+  duration: number,
+  samples: number,
+): { points: { t: number; scale: number }[]; keys: { t: number; scale: number }[] } {
+  const points: { t: number; scale: number }[] = [];
+  const n = Math.max(2, Math.floor(samples));
+  for (let i = 0; i < n; i++) {
+    const t = (i / (n - 1)) * duration;
+    points.push({ t, scale: zoomAt(edit, Math.min(t, duration - 1e-6)).scale });
+  }
+  const keys: { t: number; scale: number }[] = [];
+  const rampOf = autoZoomOf(edit).ramp;
+  for (const z of edit.zooms) {
+    const ramp = Math.min(rampOf, (z.end - z.start) / 2);
+    keys.push({ t: z.start, scale: zoomAt(edit, Math.max(0, z.start - 1e-6)).scale });
+    keys.push({ t: z.start + ramp, scale: z.scale });
+    keys.push({ t: z.end - ramp, scale: z.scale });
+    keys.push({ t: z.end, scale: zoomAt(edit, Math.min(duration - 1e-6, z.end)).scale });
+  }
+  return { points, keys };
 }
 
 function mixZoom(a: ZoomState, b: ZoomState, t: number): ZoomState {
