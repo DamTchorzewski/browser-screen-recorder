@@ -12,7 +12,10 @@ import {
 } from "@/engine/compositor/style";
 import AssetThumb from "../AssetThumb.vue";
 
-/** The phone's "Creative canvas controls": frame shape, window and backdrop, sized for a thumb. */
+/**
+ * The phone's "Creative Canvas Controls": frame shape, window and backdrop, sized for a thumb. As in the
+ * concept the first slider is ember, the others violet.
+ */
 const style = defineModel<ProjectStyle>({ required: true });
 defineProps<{ assets: Asset[]; hasCamera: boolean }>();
 const emit = defineEmits<{ upload: [file: File] }>();
@@ -29,9 +32,27 @@ const ASPECT_CHOICES: { value: Aspect; label: string }[] = [
 const sliders = computed(
   () =>
     [
-      { key: "padding", label: "Canvas padding", max: 300, value: style.value.padding },
-      { key: "radius", label: "Corner radius", max: 120, value: style.value.radius },
-      { key: "shadow", label: "Drop shadow", max: 160, value: style.value.shadow.size },
+      {
+        key: "padding",
+        label: `Canvas Padding (${style.value.padding}px)`,
+        thumb: "Canvas padding",
+        max: 300,
+        value: style.value.padding,
+      },
+      {
+        key: "radius",
+        label: "Smooth Corner Radius",
+        thumb: "Corner radius",
+        max: 120,
+        value: style.value.radius,
+      },
+      {
+        key: "shadow",
+        label: "Drop Shadow Ambient",
+        thumb: "Drop shadow",
+        max: 160,
+        value: style.value.shadow.size,
+      },
     ] as const,
 );
 
@@ -69,7 +90,7 @@ function patchCamera(value: Partial<ProjectStyle["camera"]>): void {
 <template>
   <div class="flex flex-col gap-6">
     <div class="flex flex-col gap-2.5">
-      <span id="pc-aspect" class="text-sm text-muted-foreground">Aspect ratio</span>
+      <span id="pc-aspect" class="text-sm text-muted-foreground">Aspect Ratio</span>
       <div
         class="grid grid-cols-5 gap-1 rounded-lg bg-secondary p-1"
         role="radiogroup"
@@ -89,24 +110,22 @@ function patchCamera(value: Partial<ProjectStyle["camera"]>): void {
       </div>
     </div>
 
-    <div v-for="row in sliders" :key="row.key" class="flex flex-col gap-3">
-      <div class="flex items-baseline justify-between text-sm">
-        <span class="text-muted-foreground" aria-hidden="true">{{ row.label }}</span>
-        <span class="font-timecode">{{ row.value }} px</span>
-      </div>
+    <div v-for="(row, i) in sliders" :key="row.key" class="flex flex-col gap-3">
+      <span class="text-sm text-muted-foreground" aria-hidden="true">{{ row.label }}</span>
       <Slider
+        :class="i ? 'accent-slider' : ''"
         :model-value="[row.value]"
         :min="0"
         :max="row.max"
         :step="1"
-        :thumb-label="row.label"
+        :thumb-label="row.thumb"
         :value-text="`${row.value} pixels at 1080p`"
         @update:model-value="(v) => setSlider(row.key, v)"
       />
     </div>
 
     <div class="flex flex-col gap-2.5">
-      <span id="pc-backdrop" class="text-sm text-muted-foreground">Backdrop</span>
+      <span id="pc-backdrop" class="text-sm text-muted-foreground">Backdrop Flow</span>
       <div
         class="-mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1"
         role="radiogroup"
@@ -137,7 +156,7 @@ function patchCamera(value: Partial<ProjectStyle["camera"]>): void {
         </button>
         <button
           type="button"
-          class="grid size-14 shrink-0 place-items-center rounded-xl border border-dashed border-input text-muted-foreground"
+          class="grid size-14 shrink-0 place-items-center rounded-xl border border-input bg-secondary text-foreground"
           aria-label="Add an image backdrop"
           @click="fileInput?.click()"
         >

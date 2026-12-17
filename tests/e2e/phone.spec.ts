@@ -38,12 +38,12 @@ test.describe("phone studio", () => {
     const tools = page.getByRole("navigation", { name: "Studio tools" });
     for (const name of ["Canvas", "Zoom", "Blur", "Audio", "Presets"])
       await expect(tools.getByRole("button", { name })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Back to projects" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "FrameCraft, back to projects" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Play", exact: true })).toBeEnabled();
 
     // Canvas sheet: the shape of the frame.
     await tools.getByRole("button", { name: "Canvas" }).click();
-    const canvas = page.getByRole("dialog", { name: "Creative canvas controls" });
+    const canvas = page.getByRole("dialog", { name: "Creative Canvas Controls" });
     await expect(canvas).toBeVisible();
     await canvas.getByRole("radio", { name: "1:1" }).click();
     await expect(canvas.getByRole("radio", { name: "1:1" })).toHaveAttribute(
@@ -57,7 +57,7 @@ test.describe("phone studio", () => {
 
     // Zoom sheet: a zoom at the playhead draws the curve; Watermark redact adds its region.
     await tools.getByRole("button", { name: "Zoom" }).click();
-    const zoom = page.getByRole("dialog", { name: "Auto-zoom and Smart Redact" });
+    const zoom = page.getByRole("dialog", { name: "Auto-Zoom & Smart Redact" });
     await expect(zoom.getByRole("switch", { name: "Cursor follow" })).toBeDisabled();
     await zoom.getByRole("switch", { name: "Watermark redact" }).click();
     await expect(page.getByRole("button", { name: /^Blur 1, Pixelate/ })).toBeVisible();
