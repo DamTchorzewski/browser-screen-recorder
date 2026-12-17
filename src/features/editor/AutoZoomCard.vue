@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { AudioWaveform, ChevronDown, MousePointer2, ScanSearch, SquareDashed } from "@lucide/vue";
+import { AudioWaveform, ChevronRight, MousePointer2, ScanSearch, SquareDashed } from "@lucide/vue";
+import InfoTip from "@/components/InfoTip.vue";
 import { computed } from "vue";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
@@ -14,7 +15,16 @@ import type { ProjectEdit } from "./useProjectEdit";
  * The Auto-zoom engine and the redact and sound rows under it, as in the concept's "Creative Canvas Controls"
  * (desktop) and "Auto-Zoom & Smart Redact" (phone sheet). Every change is one undo step.
  */
-const props = defineProps<{ project: Project; history: ProjectEdit; autoZoom: AutoZoom }>();
+const props = defineProps<{
+  project: Project;
+  history: ProjectEdit;
+  autoZoom: AutoZoom;
+  /**
+   * The phone sheet: Cursor follow and Watermark redact are toggles in their rows. On the desktop every row
+   * opens with a chevron, with its switch and settings inside.
+   */
+  toggles?: boolean;
+}>();
 const emit = defineEmits<{ selectBlur: [id: string] }>();
 
 const edit = props.history.edit;
@@ -32,7 +42,7 @@ function toggleEngine(on: boolean): void {
 /** The Scale slider: 1 means "picked from the clicks", above it a fixed level. */
 const scaleValue = computed(() => options.value?.scale ?? 1);
 const scaleText = computed(() =>
-  options.value?.scale ? `${options.value.scale.toFixed(2)}×` : "by the clicks",
+  options.value?.scale ? `${options.value.scale.toFixed(2)}x` : "by the clicks",
 );
 function setScale(v: number[] | undefined): void {
   const value = v?.[0];
@@ -68,6 +78,14 @@ function toggleWatermark(on: boolean): void {
   if (props.history.apply(next.edit) && next.id) emit("selectBlur", next.id);
 }
 
+const WATERMARK_HINT =
+  "Pixelates a corner for the whole video: a logo, a badge, a name. Drag the box on the stage.";
+const followHint = computed(() =>
+  props.project.cursor
+    ? "While zoomed in, the view glides after the cursor."
+    : "Turn on the Auto-zoom engine first: it finds the cursor.",
+);
+
 const screenTrack = computed(() => props.project.tracks.find((t) => t.kind === "screen"));
 const ducking = computed(() => {
   const gain = screenTrack.value?.ducking;
@@ -81,7 +99,7 @@ const ducking = computed(() => {
     <section class="engine flex flex-col gap-4 rounded-lg p-3.5" aria-labelledby="az-title">
       <div class="flex items-center justify-between gap-3">
         <h3 id="az-title" class="flex items-center gap-2 text-sm font-semibold">
-          <ScanSearch class="size-4 text-accent" aria-hidden="true" />Auto-zoom engine
+          <ScanSearch class="size-4 text-accent" aria-hidden="true" />Auto-Zoom Engine
         </h3>
         <Switch
           :model-value="engineOn"
@@ -91,7 +109,7 @@ const ducking = computed(() => {
           @update:model-value="toggleEngine"
         />
       </div>
-      <p id="az-state" class="-mt-2 text-xs text-muted-foreground" role="status">
+      <p id="az-state" class="sr-only" role="status">
         <template v-if="autoZoom.running.value">{{ autoZoom.label.value }}</template>
         <template v-else-if="autoCount">
           {{ autoCount }} {{ autoCount === 1 ? "zoom" : "zooms" }} where the cursor clicks
@@ -99,10 +117,7 @@ const ducking = computed(() => {
         <template v-else>Off: zooms where the cursor clicks</template>
       </p>
       <div class="flex flex-col gap-2">
-        <div class="flex items-baseline justify-between text-sm">
-          <span aria-hidden="true">Scale</span>
-          <span class="font-timecode text-muted-foreground">{{ scaleText }}</span>
-        </div>
+        <span class="text-sm" aria-hidden="true">Scale: {{ scaleText }}</span>
         <Slider
           class="accent-slider"
           :model-value="[scaleValue]"
@@ -116,10 +131,9 @@ const ducking = computed(() => {
         />
       </div>
       <div class="flex flex-col gap-2">
-        <div class="flex items-baseline justify-between text-sm">
-          <span aria-hidden="true">Response</span>
-          <span class="text-muted-foreground">{{ ZOOM_RESPONSES[responseIndex]?.label }}</span>
-        </div>
+        <span class="text-sm" aria-hidden="true"
+          >Response: {{ ZOOM_RESPONSES[responseIndex]?.label }}</span
+        >
         <Slider
           class="accent-slider"
           :model-value="[responseIndex]"
@@ -134,37 +148,59 @@ const ducking = computed(() => {
       </div>
     </section>
 
-    <div class="row">
-      <span id="az-follow" class="flex items-center gap-3 text-sm font-medium">
-        <MousePointer2 class="size-4 text-muted-foreground" aria-hidden="true" />Cursor follow
+    <!-- Cursor follow -->
+    <div v-if="toggles" class="row">
+      <span class="flex items-center gap-3 text-sm font-medium">
+        <MousePointer2 class="size-4 text-muted-foreground" aria-hidden="true" /><span
+          id="az-follow"
+          >Cursor follow</span
+        >
+        <InfoTip label="About Cursor follow">{{ followHint }}</InfoTip>
       </span>
       <Switch
         :model-value="options.follow"
         :disabled="!project.cursor"
         aria-labelledby="az-follow"
-        aria-describedby="az-follow-hint"
         @update:model-value="setFollow"
       />
     </div>
-    <p id="az-follow-hint" class="-mt-1 px-1 text-xs text-muted-foreground">
-      {{
-        project.cursor
-          ? "While zoomed in, the view glides after the cursor."
-          : "Turn on the Auto-zoom engine first: it finds the cursor."
-      }}
-    </p>
+    <details v-else class="row-details group">
+      <summary class="row cursor-pointer list-none">
+        <span class="flex items-center gap-3 text-sm font-medium">
+          <MousePointer2 class="size-4 text-muted-foreground" aria-hidden="true" />Cursor Follow
+        </span>
+        <span class="flex items-center gap-2 text-xs text-muted-foreground">
+          {{ options.follow ? "On" : "Off" }}
+          <ChevronRight class="chevron size-4" aria-hidden="true" />
+        </span>
+      </summary>
+      <div class="flex flex-col gap-3 px-3 pt-3 pb-1">
+        <div class="flex items-center justify-between gap-3">
+          <span id="az-follow" class="text-sm">Cursor follow</span>
+          <Switch
+            :model-value="options.follow"
+            :disabled="!project.cursor"
+            aria-labelledby="az-follow"
+            aria-describedby="az-follow-hint"
+            @update:model-value="setFollow"
+          />
+        </div>
+        <p id="az-follow-hint" class="-mt-2 text-xs text-muted-foreground">{{ followHint }}</p>
+        <slot name="cursor" />
+      </div>
+    </details>
 
+    <!-- Audio ducking: a record-time setting, shown with what it did -->
     <details class="row-details group">
       <summary class="row cursor-pointer list-none">
         <span class="flex items-center gap-3 text-sm font-medium">
-          <AudioWaveform class="size-4 text-muted-foreground" aria-hidden="true" />Audio ducking
+          <AudioWaveform class="size-4 text-muted-foreground" aria-hidden="true" />{{
+            toggles ? "Audio ducking" : "Audio Ducking"
+          }}
         </span>
         <span class="flex items-center gap-2 text-xs text-muted-foreground">
           {{ ducking ? ducking.label : "Off" }}
-          <ChevronDown
-            class="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none"
-            aria-hidden="true"
-          />
+          <ChevronRight class="chevron size-4" aria-hidden="true" />
         </span>
       </summary>
       <p class="px-3 pt-2 pb-1 text-xs text-muted-foreground">
@@ -181,27 +217,51 @@ const ducking = computed(() => {
       </p>
     </details>
 
-    <div class="row">
-      <span id="az-watermark" class="flex items-center gap-3 text-sm font-medium">
-        <SquareDashed class="size-4 text-muted-foreground" aria-hidden="true" />Watermark redact
+    <!-- Watermark redact -->
+    <div v-if="toggles" class="row">
+      <span class="flex items-center gap-3 text-sm font-medium">
+        <SquareDashed class="size-4 text-muted-foreground" aria-hidden="true" /><span
+          id="az-watermark"
+          >Watermark redact</span
+        >
+        <InfoTip label="About Watermark redact">{{ WATERMARK_HINT }}</InfoTip>
       </span>
       <Switch
         :model-value="!!watermark"
         aria-labelledby="az-watermark"
-        aria-describedby="az-watermark-hint"
         @update:model-value="toggleWatermark"
       />
     </div>
-    <p id="az-watermark-hint" class="-mt-1 px-1 text-xs text-muted-foreground">
-      Pixelates a corner for the whole video: a logo, a badge, a name. Drag the box on the stage.
-    </p>
+    <details v-else class="row-details group">
+      <summary class="row cursor-pointer list-none">
+        <span class="flex items-center gap-3 text-sm font-medium">
+          <SquareDashed class="size-4 text-muted-foreground" aria-hidden="true" />Watermark Redact
+        </span>
+        <span class="flex items-center gap-2 text-xs text-muted-foreground">
+          {{ watermark ? "On" : "Off" }}
+          <ChevronRight class="chevron size-4" aria-hidden="true" />
+        </span>
+      </summary>
+      <div class="flex flex-col gap-2 px-3 pt-3 pb-1">
+        <div class="flex items-center justify-between gap-3">
+          <span id="az-watermark" class="text-sm">Watermark redact</span>
+          <Switch
+            :model-value="!!watermark"
+            aria-labelledby="az-watermark"
+            aria-describedby="az-watermark-hint"
+            @update:model-value="toggleWatermark"
+          />
+        </div>
+        <p id="az-watermark-hint" class="text-xs text-muted-foreground">{{ WATERMARK_HINT }}</p>
+      </div>
+    </details>
   </div>
 </template>
 
 <style scoped>
 .engine {
-  border: 1px solid color-mix(in oklab, var(--accent) 45%, var(--border));
-  background: color-mix(in oklab, var(--accent) 9%, transparent);
+  border: 1px solid color-mix(in oklab, var(--accent) 70%, var(--border));
+  background: color-mix(in oklab, var(--accent) 12%, transparent);
 }
 .row {
   display: flex;
@@ -216,14 +276,19 @@ const ducking = computed(() => {
 .row-details > summary::-webkit-details-marker {
   display: none;
 }
+.chevron {
+  transition: rotate 150ms;
+}
+.row-details[open] .chevron {
+  rotate: 90deg;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}
 .row-details[open] > summary {
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
-}
-.accent-slider :deep([data-slot="slider-range"]) {
-  background: var(--accent);
-}
-.accent-slider :deep([data-slot="slider-thumb"]) {
-  border-color: var(--accent);
 }
 </style>

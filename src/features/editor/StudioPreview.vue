@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useResizeObserver } from "@vueuse/core";
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import { PenLine } from "@lucide/vue";
 import StageFrame from "@/components/StageFrame.vue";
 import type { Project } from "@/db/schema";
 import { Compositor, type TrackFrame } from "@/engine/compositor/compositor";
@@ -26,6 +27,8 @@ const props = defineProps<{
   aim?: Zoom | null;
   /** A blur region being placed: the stage shows the whole frame and the region as a box to drag. */
   blur?: Blur | null;
+  /** Edge to edge, without the dark frame: the phone studio. */
+  bare?: boolean;
 }>();
 const emit = defineEmits<{
   /** The new focus of the aimed zoom, as fractions of the frame; `done` at the end of a drag. */
@@ -157,6 +160,36 @@ const stage = ref<HTMLElement | null>(null);
 const compositor = shallowRef<Compositor | null>(null);
 const frames = ref(0);
 const { playing, time, duration } = props.playback;
+
+/**
+ * The Smart Redact card over the stage: what is hidden at the playhead, as in the concept. Shown in the
+ * editor only; the export draws the regions themselves.
+ */
+const MODE_NAMES = { blur: "Blur", pixelate: "Pixelate" } as const;
+const redact = computed(() => {
+  const edit = props.playback.edit.value;
+  if (!edit || props.aim) return null;
+  const t = time.value;
+  const active = edit.blurs
+    .map((b, i) => ({ b, n: i + 1 }))
+    .filter(({ b }) => t >= b.start && t < b.end);
+  if (!active.length) return null;
+  const effect = active.every(({ b }) => b.mode === "pixelate") ? "PIXELATED" : "BLURRED";
+  const how = active.some(({ b }) => b.tracked)
+    ? "AUTO-REDACT"
+    : active.every(({ b }) => b.watermark)
+      ? "WATERMARK"
+      : "MANUAL";
+  return {
+    chip: `${effect} • ${how}`,
+    lines: active.slice(0, 3).map(({ b, n }) => ({
+      id: b.id,
+      label: b.watermark ? "Watermark" : `Region ${n}`,
+      detail: `${MODE_NAMES[b.mode]}${b.tracked ? ", follows its content" : b.watermark ? ", whole video" : ""}`,
+    })),
+    more: Math.max(0, active.length - 3),
+  };
+});
 watch(
   screen,
   (el) => {
@@ -342,7 +375,7 @@ function onTime(): void {
         class="studio-stage mx-auto w-full"
         :style="{ maxWidth: `min(100%, calc(62vh * ${ratio}))` }"
       >
-        <StageFrame :aspect="`${output.width} / ${output.height}`">
+        <StageFrame :aspect="`${output.width} / ${output.height}`" :bare="bare">
           <p
             v-if="missing || failure"
             class="grid h-full place-items-center p-6 text-center text-muted-foreground"
@@ -426,6 +459,28 @@ function onTime(): void {
               />
             </button>
           </div>
+          <div
+            v-if="redact && !missing && !failure"
+            class="redact pointer-events-none absolute bottom-[6%] left-[3%] flex max-w-[46%] min-w-48 flex-col gap-1.5 rounded-xl px-3 py-2.5 text-white"
+            data-testid="smart-redact"
+          >
+            <div class="flex items-center gap-2">
+              <PenLine class="size-3.5 shrink-0" aria-hidden="true" />
+              <span class="text-xs font-semibold sm:text-sm">Smart Redact</span>
+              <span
+                class="ml-auto rounded-full border border-white/25 bg-white/10 px-2 py-0.5 text-[0.625rem] font-medium tracking-wide whitespace-nowrap"
+                >{{ redact.chip }}</span
+              >
+            </div>
+            <ul class="flex flex-col gap-0.5 text-[0.6875rem] text-white/80 sm:text-xs">
+              <li v-for="line in redact.lines" :key="line.id" class="flex items-center gap-2">
+                <span class="shrink-0">{{ line.label }}:</span>
+                <span class="redacted h-2.5 min-w-8 flex-1 rounded-sm" aria-hidden="true" />
+                <span class="shrink-0 text-white/60">{{ line.detail }}</span>
+              </li>
+              <li v-if="redact.more" class="text-white/60">and {{ redact.more }} more</li>
+            </ul>
+          </div>
         </StageFrame>
       </div>
       <!-- Hidden decoders: they feed the compositor and play the sound. -->
@@ -464,6 +519,18 @@ function onTime(): void {
 </template>
 
 <style scoped>
+/* The Smart Redact card: frosted glass over the picture, as in the concept. */
+.redact {
+  background: rgb(22 19 29 / 0.62);
+  backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.12),
+    0 12px 32px -12px rgb(0 0 0 / 0.6);
+}
+.redacted {
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.35), rgb(255 255 255 / 0.12));
+  filter: blur(2px);
+}
 /* The stage in fullscreen: the frame as large as the screen allows, on black. */
 .studio-stage:fullscreen {
   display: grid;

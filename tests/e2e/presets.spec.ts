@@ -80,7 +80,7 @@ test.describe("presets", () => {
 
     const library = page.getByRole("complementary", { name: "Library" });
     await library.getByRole("button", { name: "Apply the Shorts preset" }).click();
-    const look = page.getByRole("complementary", { name: "Look of the video" });
+    const look = page.getByRole("complementary", { name: "Creative Canvas Controls" });
     await expect(look.getByRole("button", { name: /^9:16/ })).toHaveAttribute(
       "aria-pressed",
       "true",

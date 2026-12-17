@@ -10,6 +10,7 @@ import StudioPreview from "@/features/editor/StudioPreview.vue";
 import LibraryPanel from "@/features/editor/LibraryPanel.vue";
 import StyleInspector from "@/features/editor/StyleInspector.vue";
 import AutoZoomCard from "@/features/editor/AutoZoomCard.vue";
+import CursorSettings from "@/features/editor/CursorSettings.vue";
 import PhoneStudio from "@/features/editor/phone/PhoneStudio.vue";
 import { usePhone } from "@/composables/usePhone";
 import TimelinePanel, { type TimelineSelection } from "@/features/editor/TimelinePanel.vue";
@@ -207,27 +208,29 @@ const hasCamera = computed(() => project.value?.tracks.some((t) => t.kind === "c
       <aside
         v-if="style && showInspector"
         class="panel p-4 lg:sticky lg:top-[5.75rem]"
-        aria-label="Look of the video"
+        aria-label="Creative Canvas Controls"
       >
         <StyleInspector
           v-model="style"
           :has-camera="hasCamera"
-          :has-cursor="!!project.cursor"
           :assets="assets ?? []"
           @upload="addBackground"
-        />
-        <p v-if="uploadError" role="alert" class="mt-3 text-sm text-destructive">
-          {{ uploadError }}
-        </p>
-        <section class="mt-5 border-t border-border pt-5" aria-labelledby="insp-auto">
-          <h2 id="insp-auto" class="mb-3 text-sm font-semibold">Auto-zoom and redact</h2>
+          @close="showInspector = false"
+        >
+          <p v-if="uploadError" role="alert" class="-mt-2 text-sm text-destructive">
+            {{ uploadError }}
+          </p>
           <AutoZoomCard
             :project="project"
             :history="history"
             :auto-zoom="autoZoom"
             @select-blur="(id) => (selection = { kind: 'blur', id })"
-          />
-        </section>
+          >
+            <template #cursor>
+              <CursorSettings v-model="style" :has-cursor="!!project.cursor" />
+            </template>
+          </AutoZoomCard>
+        </StyleInspector>
       </aside>
     </div>
   </template>

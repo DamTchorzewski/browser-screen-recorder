@@ -36,10 +36,12 @@ test.describe("second concept pass", () => {
   }) => {
     const errors = trackErrors(page);
     await recordClip(page, { seconds: 3, camera: true });
+    await page.locator("summary", { hasText: "Advanced" }).click();
     await expect(page.getByRole("switch", { name: "Ring around the bubble" })).toBeChecked();
     await page.getByRole("switch", { name: "Ring around the bubble" }).click();
     await expect(page.getByRole("switch", { name: "Ring around the bubble" })).not.toBeChecked();
 
+    await page.locator("summary", { hasText: "Watermark Redact" }).click();
     const watermark = page.getByRole("switch", { name: "Watermark redact" });
     await watermark.click();
     await expect(page.getByRole("button", { name: /^Blur 1, Pixelate, 0:00/ })).toBeVisible();
@@ -55,7 +57,7 @@ test.describe("second concept pass", () => {
 
     const rate = page.getByTestId("preview-rate");
     await rate.click();
-    await expect(rate).toHaveText("1.2×");
+    await expect(rate).toHaveText("1.2x");
 
     const scroller = page.getByTestId("timeline-scroller");
     await page.getByRole("button", { name: "Show more detail" }).click();
