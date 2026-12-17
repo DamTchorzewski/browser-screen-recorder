@@ -241,6 +241,7 @@ const ducking = computed(() => {
 
       <div v-else-if="tab === 'zoom'" class="flex flex-col gap-4">
         <AutoZoomCard
+          toggles
           :project="project"
           :history="history"
           :auto-zoom="autoZoom"

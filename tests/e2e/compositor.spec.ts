@@ -60,14 +60,15 @@ test.describe("studio look", () => {
       .toBeGreaterThan(0);
     await expect(preview).toHaveAttribute("aria-label", "Preview, 1920 × 1080");
 
-    // A solid background shows in the padding.
+    // A solid background shows in the padding (under Advanced, which stays open after a reload).
+    await page.locator("summary", { hasText: "Advanced" }).click();
     await page.getByRole("button", { name: "Colour" }).click();
     await page.locator("#insp-color").fill("#204060");
     await settled(page);
     expect(near(await pixel(page, 0.01, 0.01), [0x20, 0x40, 0x60])).toBe(true);
 
     // With no padding the recording fills the corner instead.
-    const padding = page.getByRole("slider", { name: "Padding" });
+    const padding = page.getByRole("slider", { name: "Canvas padding" });
     await padding.focus();
     await page.keyboard.press("Home");
     await settled(page);
@@ -110,6 +111,7 @@ test.describe("studio look", () => {
   test("a blurred recording and an uploaded image work as backgrounds", async ({ page }) => {
     const errors = trackErrors(page);
     await recordClip(page, { seconds: 1, camera: false });
+    await page.locator("summary", { hasText: "Advanced" }).click();
     await expect(page.getByRole("switch", { name: "Show the camera" })).toHaveCount(0);
 
     await page.getByRole("button", { name: "Blur", exact: true }).click();

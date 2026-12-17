@@ -122,6 +122,7 @@ test.describe("auto-zoom", () => {
     await page.getByRole("button", { name: "Stop and save" }).click();
     await expect(page).toHaveURL(/\/projects\/[\w-]+$/);
 
+    await page.locator("summary", { hasText: "Cursor Follow" }).click();
     await expect(page.getByText("Run Auto-zoom on the timeline")).toBeVisible();
     await page
       .getByRole("toolbar", { name: "Edit" })
