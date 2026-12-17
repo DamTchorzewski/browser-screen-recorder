@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useLocalStorage } from "@vueuse/core";
+import { PanelLeftOpen, PanelRightOpen } from "@lucide/vue";
 import { computed, ref } from "vue";
 import { RouterLink } from "vue-router";
 import { Button } from "@/components/ui/button";
@@ -70,6 +72,16 @@ async function hideText(): Promise<void> {
 const { style, backgroundImage, addBackground, uploadError } = useProjectStyle(project);
 const autoZoom = useAutoZoom(project, style, history);
 const quietCut = useQuietCut(project, history);
+/** The side panels close with their X, as in the concept; the choice is kept for the next visit. */
+const showLibrary = useLocalStorage("framecraft.studio.library", true);
+const showInspector = useLocalStorage("framecraft.studio.inspector", true);
+const columns = computed(() => {
+  if (showLibrary.value && showInspector.value)
+    return "lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[17.5rem_minmax(0,1fr)_20rem]";
+  if (showInspector.value) return "lg:grid-cols-[minmax(0,1fr)_20rem]";
+  if (showLibrary.value) return "xl:grid-cols-[17.5rem_minmax(0,1fr)]";
+  return "";
+});
 const hasCamera = computed(() => project.value?.tracks.some((t) => t.kind === "camera") ?? false);
 </script>
 
@@ -125,12 +137,11 @@ const hasCamera = computed(() => project.value?.tracks.some((t) => t.kind === "c
     </Teleport>
 
     <h1 class="sr-only">{{ project.name }}</h1>
-    <div
-      class="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[15rem_minmax(0,1fr)_19rem]"
-    >
+    <div class="grid items-start gap-3" :class="columns">
       <aside
-        v-if="style"
-        class="panel order-3 p-4 lg:col-span-2 xl:sticky xl:top-[5.25rem] xl:order-none xl:col-span-1"
+        v-if="style && showLibrary"
+        class="panel order-3 p-4 xl:sticky xl:top-[5.75rem] xl:order-none xl:col-span-1"
+        :class="showInspector ? 'lg:col-span-2' : ''"
         aria-label="Library"
       >
         <LibraryPanel
@@ -140,13 +151,31 @@ const hasCamera = computed(() => project.value?.tracks.some((t) => t.kind === "c
           :assets="assets ?? []"
           :can-hide-text="smartBlur.canHideText"
           :blur-busy="smartBlur.running.value"
+          :blurs="history.edit.value?.blurs ?? []"
+          :selected-blur="selectedBlur?.id ?? null"
           @upload="addBackground"
           @add-blur="addBlurAtPlayhead"
           @hide-text="hideText"
+          @select-blur="(id) => (selection = { kind: 'blur', id })"
+          @close="showLibrary = false"
         />
       </aside>
 
       <div class="flex min-w-0 flex-col gap-3">
+        <div v-if="!showLibrary || !showInspector" class="flex justify-between gap-2">
+          <Button v-if="!showLibrary" variant="ghost" size="sm" @click="showLibrary = true">
+            <PanelLeftOpen aria-hidden="true" />Media &amp; Overlays
+          </Button>
+          <Button
+            v-if="!showInspector"
+            variant="ghost"
+            size="sm"
+            class="ml-auto"
+            @click="showInspector = true"
+          >
+            Canvas controls<PanelRightOpen aria-hidden="true" />
+          </Button>
+        </div>
         <p
           v-if="project.status === 'interrupted'"
           class="rounded-md bg-secondary px-3 py-2 text-sm text-warning"
@@ -176,8 +205,8 @@ const hasCamera = computed(() => project.value?.tracks.some((t) => t.kind === "c
       </div>
 
       <aside
-        v-if="style"
-        class="panel p-4 lg:sticky lg:top-[5.25rem]"
+        v-if="style && showInspector"
+        class="panel p-4 lg:sticky lg:top-[5.75rem]"
         aria-label="Look of the video"
       >
         <StyleInspector

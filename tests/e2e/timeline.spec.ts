@@ -33,7 +33,10 @@ test.describe("timeline editing", () => {
 
     // Cut out the first second.
     await page.getByRole("button", { name: /^Segment 1, / }).click();
-    await toolbar.getByRole("button", { name: "Cut out" }).click();
+    await page
+      .getByRole("group", { name: "Selection" })
+      .getByRole("button", { name: "Cut out" })
+      .click();
     await expect(page.getByRole("button", { name: /^Segment 2, / })).toHaveCount(0);
     await expect.poll(() => editedSeconds(page)).toBeCloseTo(full - 1, 0);
 

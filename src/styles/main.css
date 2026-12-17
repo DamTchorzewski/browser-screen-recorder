@@ -159,6 +159,14 @@
     border: 1px solid var(--border);
     border-radius: var(--radius-xl);
   }
+  /* The concept's sliders: a violet fill with a white thumb (the first slider of a group may stay ember). */
+  .accent-slider [data-slot="slider-range"] {
+    background-color: var(--accent);
+  }
+  .accent-slider [data-slot="slider-thumb"] {
+    border-color: var(--accent);
+    background-color: #fff;
+  }
 }
 
 /* Set for two frames while the theme changes (src/stores/preferences.ts): colours switch at once. */

@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import {
   AudioLines,
+  EllipsisVertical,
   EyeOff,
+  FastForward,
   Film,
+  LoaderCircle,
+  Rewind,
   Grid3x3,
   Crosshair,
   Pause,
@@ -11,7 +15,6 @@ import {
   Scissors,
   ScissorsLineDashed,
   SkipBack,
-  SkipForward,
   Sparkles,
   Trash2,
   Undo2,
@@ -25,6 +28,12 @@ import { Slider } from "@/components/ui/slider";
 import { onKeyStroke, useResizeObserver } from "@vueuse/core";
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { Project } from "@/db/schema";
 import { trackOverview } from "@/engine/codec/overview";
 import {
@@ -179,6 +188,107 @@ function zoomLevel(value: number): void {
   if (edit.value && z)
     props.history.apply(updateZoom(edit.value, z.id, { scale: value }, duration.value));
 }
+
+/** The edit tools of the header: a compact icon group, each named for screen readers and in its tooltip. */
+const tools = computed(() => [
+  {
+    label: "Undo",
+    title: "Undo (Ctrl+Z)",
+    keys: "Control+Z",
+    icon: Undo2,
+    disabled: !props.history.canUndo.value,
+    run: () => {
+      props.history.undo();
+    },
+  },
+  {
+    label: "Redo",
+    title: "Redo (Ctrl+Shift+Z)",
+    keys: "Control+Shift+Z",
+    icon: Redo2,
+    disabled: !props.history.canRedo.value,
+    run: () => {
+      props.history.redo();
+    },
+  },
+  { label: "Split", title: "Split at the playhead (S)", keys: "S", icon: Scissors, run: split },
+  {
+    label: "Add zoom",
+    title: "Add a zoom at the playhead (Z)",
+    keys: "Z",
+    icon: ZoomIn,
+    run: addZoomHere,
+  },
+  {
+    label: "Auto-zoom",
+    title: "Auto-zoom: zoom where the cursor clicks",
+    icon: Sparkles,
+    accent: true,
+    busy: props.autoZoom.running.value,
+    disabled: props.autoZoom.running.value,
+    run: () => void props.autoZoom.run(),
+  },
+  {
+    label: "Cut quiet parts",
+    title: "Cut the quiet parts",
+    icon: ScissorsLineDashed,
+    busy: props.quietCut.running.value,
+    disabled: props.quietCut.running.value,
+    run: () => void props.quietCut.run(),
+  },
+  {
+    label: "Add blur",
+    title: "Add a blur at the playhead (B)",
+    keys: "B",
+    icon: EyeOff,
+    run: addBlurHere,
+  },
+]);
+
+/**
+ * What the tools report (Auto-zoom, quiet cut, Smart Blur): a short note over the tracks, the progress while
+ * one runs and its result for a few seconds after.
+ */
+const note = ref<string | null>(null);
+let noteTimer: number | undefined;
+watch(
+  () =>
+    [
+      props.autoZoom.message.value,
+      props.quietCut.message.value,
+      props.smartBlur.message.value,
+    ] as const,
+  (now, before) => {
+    const changed = now.find((m, i) => m && m !== before[i]);
+    if (!changed) return;
+    note.value = changed;
+    window.clearTimeout(noteTimer);
+    noteTimer = window.setTimeout(() => (note.value = null), 6000);
+  },
+);
+onBeforeUnmount(() => {
+  window.clearTimeout(noteTimer);
+});
+const toast = computed(() => {
+  if (props.autoZoom.running.value) return `Auto-zoom ${props.autoZoom.label.value}`;
+  if (props.quietCut.running.value) return `Finding quiet parts ${props.quietCut.label.value}`;
+  if (props.smartBlur.running.value) return `Following the content ${props.smartBlur.label.value}`;
+  return note.value;
+});
+
+/** The track the selection is on: its label gets the accent bar, the video track when nothing is selected. */
+const activeLane = computed(() =>
+  selection.value?.kind === "zoom" ? "zoom" : selection.value?.kind === "blur" ? "blur" : "video",
+);
+/** Where the kept parts meet a cut: a diamond on the video clip, as in the concept. */
+const cutMarks = computed(() => {
+  const marks: number[] = [];
+  for (const s of edit.value?.segments ?? []) {
+    if (s.start > 1e-3) marks.push(s.start);
+    if (s.end < duration.value - 1e-3) marks.push(s.end);
+  }
+  return [...new Set(marks.map((t) => Math.round(t * 1000) / 1000))];
+});
 
 const lanes = ref<HTMLElement | null>(null);
 const film = ref<HTMLCanvasElement | null>(null);
@@ -558,7 +668,11 @@ onKeyStroke(" ", (event) => {
 
 <template>
   <section
-    :class="phone ? 'flex flex-col gap-2 px-3 py-2' : 'panel flex flex-col gap-3 p-3 sm:p-4'"
+    :class="
+      phone
+        ? 'relative flex flex-col gap-2 px-3 py-2'
+        : 'panel relative flex flex-col gap-3 p-3 sm:p-4'
+    "
     aria-labelledby="timeline-title"
   >
     <div v-if="phone" class="flex items-center gap-2">
@@ -576,7 +690,7 @@ onKeyStroke(" ", (event) => {
         <ZoomOut aria-hidden="true" />
       </Button>
       <Slider
-        class="w-24"
+        class="accent-slider w-24"
         :model-value="[trackZoom]"
         :min="1"
         :max="8"
@@ -594,29 +708,79 @@ onKeyStroke(" ", (event) => {
       >
         <ZoomIn aria-hidden="true" />
       </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger as-child>
+          <Button variant="ghost" size="icon-sm" aria-label="Edit actions">
+            <EllipsisVertical aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" class="w-48">
+          <DropdownMenuItem :disabled="!history.canUndo.value" @select="history.undo()">
+            <Undo2 aria-hidden="true" />Undo
+          </DropdownMenuItem>
+          <DropdownMenuItem :disabled="!history.canRedo.value" @select="history.redo()">
+            <Redo2 aria-hidden="true" />Redo
+          </DropdownMenuItem>
+          <DropdownMenuItem @select="split">
+            <Scissors aria-hidden="true" />Split at the playhead
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
-    <div v-else class="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <h2 id="timeline-title" class="flex items-center gap-2 text-sm font-semibold">
+    <div v-else class="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <h2 id="timeline-title" class="flex items-center gap-2 text-base font-semibold">
         <Film class="size-4 text-muted-foreground" aria-hidden="true" />Timeline
       </h2>
-      <div class="flex items-center gap-1 sm:mx-auto">
+      <div class="flex items-center" role="toolbar" aria-label="Edit">
+        <Button
+          v-for="tool in tools"
+          :key="tool.label"
+          variant="ghost"
+          size="icon-sm"
+          class="text-muted-foreground hover:text-foreground"
+          :aria-label="tool.label"
+          :title="tool.title"
+          :aria-keyshortcuts="tool.keys"
+          :disabled="tool.disabled"
+          :aria-busy="tool.busy || undefined"
+          @click="tool.run()"
+        >
+          <LoaderCircle v-if="tool.busy" class="animate-spin" aria-hidden="true" />
+          <component
+            :is="tool.icon"
+            v-else
+            :class="tool.accent ? 'text-accent' : ''"
+            aria-hidden="true"
+          />
+        </Button>
+      </div>
+      <div class="flex items-center gap-1 lg:mx-auto">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Go to the start"
+          @click="playback.seek(0)"
+        >
+          <SkipBack class="fill-current" aria-hidden="true" />
+        </Button>
         <Button
           variant="ghost"
           size="icon-sm"
           aria-label="Back 5 seconds"
           @click="playback.step(-5)"
         >
-          <SkipBack aria-hidden="true" />
+          <Rewind class="fill-current" aria-hidden="true" />
         </Button>
         <Button
+          variant="ghost"
           size="icon"
-          class="rounded-full"
+          class="text-foreground"
           :aria-label="playing ? 'Pause' : 'Play'"
           :disabled="!playback.screen.value"
           @click="playback.toggle()"
         >
-          <Pause v-if="playing" aria-hidden="true" class="fill-current" />
-          <Play v-else aria-hidden="true" class="translate-x-px fill-current" />
+          <Pause v-if="playing" aria-hidden="true" class="size-5 fill-current" />
+          <Play v-else aria-hidden="true" class="size-5 translate-x-px fill-current" />
         </Button>
         <Button
           variant="ghost"
@@ -624,23 +788,19 @@ onKeyStroke(" ", (event) => {
           aria-label="Forward 5 seconds"
           @click="playback.step(5)"
         >
-          <SkipForward aria-hidden="true" />
+          <FastForward class="fill-current" aria-hidden="true" />
         </Button>
+        <button
+          type="button"
+          class="font-timecode ml-1 rounded-md bg-secondary px-2 py-1 text-xs hover:bg-hover"
+          :aria-label="`Preview speed ${playback.rate.value}×, change`"
+          data-testid="preview-rate"
+          @click="cycleRate"
+        >
+          {{ playback.rate.value }}x
+        </button>
       </div>
-      <button
-        type="button"
-        class="font-timecode rounded-md bg-secondary px-2 py-1 text-xs hover:bg-hover"
-        :aria-label="`Preview speed ${playback.rate.value}×, change`"
-        data-testid="preview-rate"
-        @click="cycleRate"
-      >
-        {{ playback.rate.value }}×
-      </button>
-      <span class="font-timecode ml-auto text-sm">
-        {{ formatTimecode(shownTime) }}
-        <span class="text-muted-foreground">/ {{ formatTimecode(edited) }}</span>
-      </span>
-      <div class="hidden items-center gap-1.5 md:flex">
+      <div class="ml-auto flex items-center gap-1.5 lg:ml-0">
         <Button
           variant="ghost"
           size="icon-sm"
@@ -651,7 +811,7 @@ onKeyStroke(" ", (event) => {
           <ZoomOut aria-hidden="true" />
         </Button>
         <Slider
-          class="w-24"
+          class="accent-slider w-24"
           :model-value="[trackZoom]"
           :min="1"
           :max="8"
@@ -680,72 +840,14 @@ onKeyStroke(" ", (event) => {
       </div>
     </div>
 
+    <!-- What the selected part offers: only while something is selected. -->
     <div
-      class="flex flex-wrap items-center gap-1 border-y border-border py-1.5"
-      role="toolbar"
-      aria-label="Edit"
+      v-if="selectedSegment || selectedZoom || selectedBlur"
+      class="flex flex-wrap items-center gap-1 rounded-lg bg-secondary/60 px-2 py-1"
+      role="group"
+      aria-label="Selection"
     >
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Undo"
-        aria-keyshortcuts="Control+Z"
-        :disabled="!history.canUndo.value"
-        @click="history.undo()"
-      >
-        <Undo2 aria-hidden="true" />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Redo"
-        aria-keyshortcuts="Control+Shift+Z"
-        :disabled="!history.canRedo.value"
-        @click="history.redo()"
-      >
-        <Redo2 aria-hidden="true" />
-      </Button>
-      <span class="mx-1 h-5 w-px bg-border" aria-hidden="true" />
-      <Button variant="ghost" size="sm" aria-keyshortcuts="S" @click="split">
-        <Scissors aria-hidden="true" />Split
-      </Button>
-      <template v-if="!phone">
-        <Button variant="ghost" size="sm" aria-keyshortcuts="Z" @click="addZoomHere">
-          <ZoomIn aria-hidden="true" />Add zoom
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          :disabled="autoZoom.running.value"
-          :aria-busy="autoZoom.running.value"
-          @click="autoZoom.run()"
-        >
-          <Sparkles aria-hidden="true" class="text-accent" />
-          <span v-if="autoZoom.running.value" class="font-timecode tabular-nums">{{
-            autoZoom.label.value
-          }}</span>
-          <template v-else>Auto-zoom</template>
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          :disabled="quietCut.running.value"
-          :aria-busy="quietCut.running.value"
-          @click="quietCut.run()"
-        >
-          <ScissorsLineDashed aria-hidden="true" />
-          <span v-if="quietCut.running.value" class="font-timecode tabular-nums">{{
-            quietCut.label.value
-          }}</span>
-          <template v-else>Cut quiet parts</template>
-        </Button>
-        <Button variant="ghost" size="sm" aria-keyshortcuts="B" @click="addBlurHere">
-          <EyeOff aria-hidden="true" />Add blur
-        </Button>
-      </template>
-
       <template v-if="selectedSegment">
-        <span class="mx-1 h-5 w-px bg-border" aria-hidden="true" />
         <span id="speed-label" class="px-1 text-xs text-muted-foreground">Speed</span>
         <div class="flex rounded-md bg-muted p-0.5" role="group" aria-labelledby="speed-label">
           <button
@@ -771,7 +873,6 @@ onKeyStroke(" ", (event) => {
         </Button>
       </template>
       <template v-else-if="selectedZoom">
-        <span class="mx-1 h-5 w-px bg-border" aria-hidden="true" />
         <span id="zoom-label" class="px-1 text-xs text-muted-foreground">Zoom</span>
         <div class="flex rounded-md bg-muted p-0.5" role="group" aria-labelledby="zoom-label">
           <button
@@ -799,7 +900,6 @@ onKeyStroke(" ", (event) => {
         </Button>
       </template>
       <template v-else-if="selectedBlur">
-        <span class="mx-1 h-5 w-px bg-border" aria-hidden="true" />
         <div class="flex rounded-md bg-muted p-0.5" role="group" aria-label="Effect">
           <button
             v-for="m in BLUR_MODES"
@@ -852,32 +952,22 @@ onKeyStroke(" ", (event) => {
     </div>
 
     <p
-      v-if="autoZoom.message.value && !autoZoom.running.value"
-      class="-mt-1 text-xs text-muted-foreground"
+      v-if="toast"
+      class="pointer-events-none absolute right-4 bottom-3 z-10 max-w-sm rounded-md bg-popover px-3 py-1.5 text-xs text-popover-foreground shadow-md ring-1 ring-border"
       role="status"
     >
-      {{ autoZoom.message.value }}
-    </p>
-    <p
-      v-if="quietCut.message.value && !quietCut.running.value"
-      class="-mt-1 text-xs text-muted-foreground"
-      role="status"
-    >
-      {{ quietCut.message.value }}
-    </p>
-    <p
-      v-if="smartBlur.message.value && !smartBlur.running.value"
-      class="-mt-1 text-xs text-muted-foreground"
-      role="status"
-    >
-      {{ smartBlur.message.value }}
+      {{ toast }}
     </p>
 
     <div
       class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5"
       :style="{ gridTemplateRows: rowTemplate }"
     >
-      <span aria-hidden="true" />
+      <span
+        class="font-timecode self-start text-2xs whitespace-nowrap text-muted-foreground"
+        :class="{ invisible: phone }"
+        >{{ formatTimecode(shownTime) }} / {{ formatTimecode(edited) }}</span
+      >
       <div
         ref="scroller"
         class="row-span-5 overflow-x-auto overflow-y-hidden pb-1"
@@ -984,6 +1074,14 @@ onKeyStroke(" ", (event) => {
                   @keyup="history.endGroup()"
                 />
               </div>
+              <!-- A diamond where the kept parts meet a cut -->
+              <span
+                v-for="t in cutMarks"
+                :key="`mark-${t}`"
+                class="cut-mark pointer-events-none absolute top-1/2"
+                :style="{ left: `${pct(t)}%` }"
+                aria-hidden="true"
+              />
             </div>
 
             <div class="relative h-9 rounded-md bg-secondary">
@@ -1176,11 +1274,15 @@ onKeyStroke(" ", (event) => {
           </div>
         </div>
       </div>
-      <span class="lane-label"> <Video class="size-3.5" aria-hidden="true" />Video </span>
-      <span class="lane-label"> <AudioLines class="size-3.5" aria-hidden="true" />Audio </span>
-      <span class="lane-label"> <ScanSearch class="size-3.5" aria-hidden="true" />Auto-zoom </span>
-      <span class="lane-label self-start pt-1.5">
-        <EyeOff class="size-3.5" aria-hidden="true" />Smart Blur
+      <span class="lane-label" :class="{ 'lane-active': activeLane === 'video' }">
+        <Video class="size-4" aria-hidden="true" />Video Track
+      </span>
+      <span class="lane-label"> <AudioLines class="size-4" aria-hidden="true" />Audio Track </span>
+      <span class="lane-label" :class="{ 'lane-active': activeLane === 'zoom' }">
+        <ScanSearch class="size-4" aria-hidden="true" />Auto-Zoom
+      </span>
+      <span class="lane-label self-start" :class="{ 'lane-active': activeLane === 'blur' }">
+        <EyeOff class="size-4" aria-hidden="true" />Smart Blur
       </span>
     </div>
   </section>
@@ -1308,12 +1410,44 @@ onKeyStroke(" ", (event) => {
   box-shadow: 0 0 0 1.5px var(--card);
 }
 .lane-label {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.75rem;
+  margin-left: -0.25rem;
+  padding: 0 0.75rem 0 0.625rem;
+  border-radius: 0.375rem;
+  font-size: 0.8125rem;
   color: var(--muted-foreground);
   white-space: nowrap;
+}
+.lane-label.self-start {
+  height: 1.75rem;
+}
+/* The track in use: a lit label with the accent bar on its left, as in the concept. */
+.lane-active {
+  color: var(--foreground);
+  background: color-mix(in oklab, var(--accent) 14%, transparent);
+}
+.lane-active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 15%;
+  bottom: 15%;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.cut-mark {
+  width: 10px;
+  height: 10px;
+  translate: -50% -50%;
+  rotate: 45deg;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow: 0 0 0 1.5px var(--accent);
+  z-index: 1;
 }
 /* Blur regions: the neutral track colour from DESIGN.md, hatched like frosted glass, with ink text. */
 .blur-region {
