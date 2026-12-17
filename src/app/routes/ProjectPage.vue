@@ -1,12 +1,9 @@
 <script setup lang="ts">
-import { Trash2 } from "@lucide/vue";
-import { computed, ref, watch } from "vue";
-import { RouterLink, useRouter } from "vue-router";
+import { computed, ref } from "vue";
+import { RouterLink } from "vue-router";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useLiveQuery } from "@/composables/useLiveQuery";
-import DeleteProjectDialog from "@/features/projects/DeleteProjectDialog.vue";
+import ProjectMenu from "@/features/projects/ProjectMenu.vue";
 import StudioPreview from "@/features/editor/StudioPreview.vue";
 import LibraryPanel from "@/features/editor/LibraryPanel.vue";
 import StyleInspector from "@/features/editor/StyleInspector.vue";
@@ -24,11 +21,9 @@ import { addBlur, moveBlur, type BlurBox } from "@/engine/timeline/blur";
 import ExportDialog from "@/features/export/ExportDialog.vue";
 import { useProjectStyle } from "@/features/editor/useProjectStyle";
 import { projects } from "@/features/projects/services";
-import { formatBytes } from "@/lib/format";
 
 const props = defineProps<{ id: string }>();
 const phone = usePhone();
-const router = useRouter();
 const { data: project, loaded } = useLiveQuery(() => projects.get(props.id), [() => props.id]);
 
 const { data: assets } = useLiveQuery(() => projects.listAssets());
@@ -76,33 +71,6 @@ const { style, backgroundImage, addBackground, uploadError } = useProjectStyle(p
 const autoZoom = useAutoZoom(project, style, history);
 const quietCut = useQuietCut(project, history);
 const hasCamera = computed(() => project.value?.tracks.some((t) => t.kind === "camera") ?? false);
-
-const name = ref("");
-const nameError = ref<string | null>(null);
-watch(
-  () => project.value?.name,
-  (value) => {
-    if (value !== undefined) name.value = value;
-  },
-  { immediate: true },
-);
-
-async function saveName(): Promise<void> {
-  if (!project.value || name.value === project.value.name) return;
-  try {
-    await projects.rename(project.value.id, name.value);
-    nameError.value = null;
-  } catch (e) {
-    nameError.value = e instanceof Error ? e.message : "The name could not be saved.";
-  }
-}
-
-async function remove(): Promise<void> {
-  await projects.remove(props.id);
-  await router.push("/");
-}
-
-const size = computed(() => (project.value ? formatBytes(project.value.sizeBytes) : ""));
 </script>
 
 <template>
@@ -128,9 +96,14 @@ const size = computed(() => (project.value ? formatBytes(project.value.sizeBytes
     @hide-text="hideText"
   />
   <template v-else-if="project">
-    <Teleport v-if="style && history.edit.value" to="#topbar-actions" defer>
+    <Teleport to="#topbar-status" defer>
       <span
-        class="hidden items-center gap-2 rounded-full bg-secondary px-3 py-1 text-xs font-medium md:flex"
+        class="flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-medium"
+        :class="
+          project.status === 'interrupted'
+            ? 'border-warning/40 bg-warning/10 text-warning'
+            : 'border-success/40 bg-success/10 text-success'
+        "
         role="status"
       >
         <span
@@ -138,9 +111,17 @@ const size = computed(() => (project.value ? formatBytes(project.value.sizeBytes
           :class="project.status === 'interrupted' ? 'bg-warning' : 'bg-success'"
           aria-hidden="true"
         />
-        {{ project.status === "interrupted" ? "Interrupted" : "Ready" }}
+        {{ project.status === "interrupted" ? "Interrupted" : "Studio active" }}
       </span>
-      <ExportDialog :project="project" :style-value="style" :edit="history.edit.value" />
+    </Teleport>
+    <Teleport v-if="style && history.edit.value" to="#topbar-actions" defer>
+      <ProjectMenu :project="project" />
+      <ExportDialog
+        :project="project"
+        :style-value="style"
+        :edit="history.edit.value"
+        label="Export Studio Cut"
+      />
     </Teleport>
 
     <h1 class="sr-only">{{ project.name }}</h1>
@@ -166,33 +147,6 @@ const size = computed(() => (project.value ? formatBytes(project.value.sizeBytes
       </aside>
 
       <div class="flex min-w-0 flex-col gap-3">
-        <div class="flex flex-wrap items-center gap-2">
-          <form class="flex min-w-0 flex-1 flex-col" @submit.prevent="saveName">
-            <Label for="project-name" class="sr-only">Project name</Label>
-            <Input
-              id="project-name"
-              v-model="name"
-              maxlength="120"
-              class="h-9 max-w-xl border-transparent bg-transparent px-2 text-base font-semibold shadow-none hover:border-input dark:bg-transparent"
-              :aria-invalid="nameError ? 'true' : undefined"
-              :aria-describedby="nameError ? 'name-error' : undefined"
-              @blur="saveName"
-            />
-            <p v-if="nameError" id="name-error" role="alert" class="px-2 text-sm text-destructive">
-              {{ nameError }}
-            </p>
-          </form>
-          <span class="font-timecode hidden text-xs text-muted-foreground sm:inline">
-            {{ project.tracks.find((t) => t.kind === "screen")?.width }} ×
-            {{ project.tracks.find((t) => t.kind === "screen")?.height }} / {{ size }} /
-            {{ project.tracks.some((t) => t.hasAudio) ? "with sound" : "no sound" }}
-          </span>
-          <DeleteProjectDialog :name="project.name" @confirm="remove">
-            <Button variant="ghost" size="icon-sm" aria-label="Delete this project">
-              <Trash2 aria-hidden="true" />
-            </Button>
-          </DeleteProjectDialog>
-        </div>
         <p
           v-if="project.status === 'interrupted'"
           class="rounded-md bg-secondary px-3 py-2 text-sm text-warning"

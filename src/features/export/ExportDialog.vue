@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Download, Film, Image as ImageIcon, Play } from "@lucide/vue";
+import { Download, Film, Upload, Image as ImageIcon, Play } from "@lucide/vue";
 import { canEncodeVideo } from "mediabunny";
 import { computed, onMounted, ref } from "vue";
 import { Button } from "@/components/ui/button";
@@ -34,7 +34,13 @@ import { formatBytes, formatTimecode } from "@/lib/format";
 import { download, useExport } from "./useExport";
 import { useExportSettings } from "./useExportSettings";
 
-const props = defineProps<{ project: Project; styleValue: ProjectStyle; edit: Edit }>();
+const props = defineProps<{
+  project: Project;
+  styleValue: ProjectStyle;
+  edit: Edit;
+  /** The trigger's text: the desktop studio says "Export Studio Cut", the phone a short "Export". */
+  label?: string;
+}>();
 
 const open = ref(false);
 const settings = useExportSettings();
@@ -121,7 +127,7 @@ function onOpenChange(value: boolean): void {
     <DialogTrigger as-child>
       <Button
         class="bg-ember font-semibold text-[#16131d] shadow-[0_8px_24px_-10px_#ff5e7a] hover:brightness-110"
-        ><Download aria-hidden="true" />Export</Button
+        ><Upload aria-hidden="true" />{{ label ?? "Export" }}</Button
       >
     </DialogTrigger>
     <DialogContent class="sm:max-w-md">

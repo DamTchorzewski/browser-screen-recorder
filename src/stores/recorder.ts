@@ -1,7 +1,14 @@
 import { useLocalStorage } from "@vueuse/core";
 import { defineStore } from "pinia";
 import { computed, ref, shallowRef, watch } from "vue";
-import { liveMic } from "./live-mic";
+import {
+  checkMic,
+  liveMic,
+  recordingMic,
+  recordingNow,
+  startMicCheck as openMicCheck,
+  stopMicCheck,
+} from "./live-mic";
 import type { TrackInfo } from "@/db/schema";
 import {
   captureStreams,
@@ -45,32 +52,28 @@ export const useRecorderStore = defineStore("recorder", () => {
 
   const busy = computed(() => phase.value !== "setup");
 
-  /** A microphone opened only to check its level before recording. */
-  const micCheck = shallowRef<MediaStream | null>(null);
+  /** A microphone opened only to check its level before recording (shared with the top-bar meter). */
+  const micCheck = checkMic;
   /** The microphone the top-bar meter shows: the one being recorded, or the one being checked. */
-  const micStream = computed(() => capture.value?.microphone ?? micCheck.value);
-  watch(micStream, (s) => {
-    liveMic.value = s;
+  const micStream = liveMic;
+  watch(
+    () => capture.value?.microphone ?? null,
+    (s) => {
+      recordingMic.value = s;
+    },
+  );
+  watch(phase, (p) => {
+    recordingNow.value = p === "recording" || p === "paused";
   });
 
   async function startMicCheck(): Promise<void> {
-    if (micCheck.value) return;
+    if (checkMic.value) return;
     error.value = null;
     try {
-      const id = options.value.microphoneId;
-      micCheck.value = await navigator.mediaDevices.getUserMedia({
-        audio: id ? { deviceId: { exact: id } } : true,
-      });
+      await openMicCheck(options.value.microphoneId || undefined);
     } catch (e) {
       error.value = describeCaptureError(e, "microphone");
     }
-  }
-
-  function stopMicCheck(): void {
-    micCheck.value?.getTracks().forEach((t) => {
-      t.stop();
-    });
-    micCheck.value = null;
   }
 
   function setThumbnailSource(source: (() => Promise<Blob | null>) | null): void {

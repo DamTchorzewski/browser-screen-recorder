@@ -93,7 +93,7 @@ test.describe("presets", () => {
     await expect(library.getByRole("button", { name: "Apply the Tall demo preset" })).toBeVisible();
 
     // The Export dialog took the preset's settings.
-    await page.getByRole("button", { name: "Export" }).click();
+    await page.getByRole("button", { name: /^Export( Studio Cut)?$/ }).click();
     const exporter = page.getByRole("dialog", { name: "Export" });
     await expect(exporter.getByRole("button", { name: "High" })).toHaveAttribute(
       "aria-pressed",
