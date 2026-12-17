@@ -139,14 +139,12 @@ const ducking = computed(() => {
     <header
       class="sticky top-0 z-30 flex items-center gap-3 bg-background/90 px-4 py-2.5 backdrop-blur"
     >
-      <RouterLink
-        to="/"
-        class="flex min-w-0 flex-1 items-center gap-3 rounded-md"
-        aria-label="FrameCraft, back to projects"
-      >
-        <BrandMark class="size-10 shrink-0" />
+      <div class="flex min-w-0 flex-1 items-center gap-3">
+        <RouterLink to="/" class="shrink-0 rounded-md" aria-label="FrameCraft, back to projects">
+          <BrandMark class="size-10" />
+        </RouterLink>
         <span class="flex min-w-0 flex-col leading-tight">
-          <span class="text-base font-semibold">FrameCraft</span>
+          <span class="text-base font-semibold" aria-hidden="true">FrameCraft</span>
           <span class="flex items-center gap-1.5 text-xs" role="status">
             <span
               class="size-1.5 rounded-full"
@@ -158,7 +156,7 @@ const ducking = computed(() => {
             }}</span>
           </span>
         </span>
-      </RouterLink>
+      </div>
       <ExportDialog v-if="edit" :project="project" :style-value="style" :edit="edit" />
       <ProjectMenu :project="project" />
     </header>
@@ -216,7 +214,7 @@ const ducking = computed(() => {
         <button
           type="button"
           class="font-timecode ml-1 min-h-8 rounded-md bg-secondary px-2.5 text-xs"
-          :aria-label="`Preview speed ${playback.rate.value}×, change`"
+          :aria-label="`${playback.rate.value}x preview speed, change`"
           @click="cycleRate"
         >
           {{ playback.rate.value }}x

@@ -167,6 +167,13 @@
     border-color: var(--accent);
     background-color: #fff;
   }
+  /* The concept's toggles in the auto-zoom card: violet when on, with a white knob. */
+  .accent-switch[data-state="checked"] {
+    background-color: var(--accent);
+  }
+  .accent-switch[data-state="checked"] > span {
+    background-color: #fff;
+  }
 }
 
 /* Set for two frames while the theme changes (src/stores/preferences.ts): colours switch at once. */
