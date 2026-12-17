@@ -461,18 +461,31 @@ function onTime(): void {
           </div>
           <div
             v-if="redact && !missing && !failure"
-            class="redact pointer-events-none absolute bottom-[6%] left-[3%] flex max-w-[46%] min-w-48 flex-col gap-1.5 rounded-xl px-3 py-2.5 text-white"
+            class="redact pointer-events-none absolute bottom-[6%] left-[3%] flex flex-col text-white"
+            :class="
+              bare
+                ? 'max-w-[62%] gap-1 rounded-lg px-2 py-1.5 text-[0.5625rem]'
+                : 'max-w-[46%] min-w-48 gap-1.5 rounded-xl px-3 py-2.5'
+            "
             data-testid="smart-redact"
           >
             <div class="flex items-center gap-2">
               <PenLine class="size-3.5 shrink-0" aria-hidden="true" />
-              <span class="text-xs font-semibold sm:text-sm">Smart Redact</span>
               <span
-                class="ml-auto rounded-full border border-white/25 bg-white/10 px-2 py-0.5 text-[0.625rem] font-medium tracking-wide whitespace-nowrap"
+                class="font-semibold whitespace-nowrap"
+                :class="bare ? '' : 'text-xs sm:text-sm'"
+                >Smart Redact</span
+              >
+              <span
+                class="ml-auto rounded-full border border-white/25 bg-white/10 px-1.5 py-px font-medium tracking-wide whitespace-nowrap"
+                :class="bare ? 'text-[0.5rem]' : 'text-[0.625rem]'"
                 >{{ redact.chip }}</span
               >
             </div>
-            <ul class="flex flex-col gap-0.5 text-[0.6875rem] text-white/80 sm:text-xs">
+            <ul
+              class="flex flex-col gap-0.5 text-white/80"
+              :class="bare ? '' : 'text-[0.6875rem] sm:text-xs'"
+            >
               <li v-for="line in redact.lines" :key="line.id" class="flex items-center gap-2">
                 <span class="shrink-0">{{ line.label }}:</span>
                 <span class="redacted h-2.5 min-w-8 flex-1 rounded-sm" aria-hidden="true" />

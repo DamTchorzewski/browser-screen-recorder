@@ -134,6 +134,10 @@ for (const name of ["3-second countdown", "Sound from the screen"]) {
   const toggle = page.getByRole("switch", { name });
   if ((await toggle.getAttribute("aria-checked")) === "true") await toggle.click();
 }
+for (const name of ["Camera bubble", "Microphone"]) {
+  const toggle = page.getByRole("switch", { name });
+  if ((await toggle.getAttribute("aria-checked")) !== "true") await toggle.click();
+}
 await page.getByRole("button", { name: "Choose what to share" }).click();
 await page.waitForTimeout(6500);
 await page.getByRole("button", { name: "Stop and save" }).click();
@@ -148,12 +152,14 @@ await page.waitForFunction(() => !document.body.innerText.includes("Finding the 
 });
 await page.waitForTimeout(800);
 const projectUrl = page.url();
-// The editor paused inside the first zoom, where the cursor fills in the form.
 await page.getByRole("button", { name: "Play", exact: true }).click();
 await page.waitForTimeout(2600);
 await page.getByRole("button", { name: "Pause", exact: true }).click();
 // A split at the playhead (the diamond on the clip) and a blur region that follows the content: the Smart Redact
 // card on the stage lists it.
+// Before the first zoom, so the whole canvas and the camera bubble show.
+await page.getByRole("slider", { name: "Position" }).fill("0.3");
+await page.waitForTimeout(600);
 const tools = page.getByRole("toolbar", { name: "Edit" });
 await tools.getByRole("button", { name: "Split" }).click();
 await tools.getByRole("button", { name: "Add blur" }).click();

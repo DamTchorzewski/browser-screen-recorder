@@ -29,16 +29,14 @@ const version = __APP_VERSION__;
       class="panel sticky top-2 z-40 grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-3 py-2.5 sm:top-3 sm:px-5"
     >
       <div class="flex min-w-0 items-center gap-4">
-        <RouterLink
-          to="/"
-          class="flex min-w-0 items-center gap-3 rounded-md"
-          aria-label="FrameCraft, projects"
-        >
+        <RouterLink to="/" class="flex min-w-0 items-center gap-3 rounded-md">
           <BrandMark class="size-10 shrink-0" />
           <span class="hidden min-w-0 flex-col leading-tight sm:flex">
             <span class="text-lg font-semibold tracking-tight">FrameCraft</span>
             <span class="text-xs text-muted-foreground">v{{ version }}</span>
           </span>
+          <span class="sr-only sm:hidden">FrameCraft</span>
+          <span class="sr-only">, projects</span>
         </RouterLink>
         <span
           v-if="recordingNow"

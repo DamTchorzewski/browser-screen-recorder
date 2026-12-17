@@ -47,7 +47,11 @@ test.describe("timeline editing", () => {
 
     // Play what is left at double speed.
     await page.getByRole("button", { name: /^Segment 1, / }).click();
-    await toolbar.getByRole("group", { name: "Speed" }).getByRole("button", { name: "2×" }).click();
+    await page
+      .getByRole("group", { name: "Selection" })
+      .getByRole("group", { name: "Speed" })
+      .getByRole("button", { name: "2×" })
+      .click();
     await expect(page.getByRole("button", { name: /^Segment 1, .*, 2×$/ })).toBeVisible();
     const expected = (full - 1) / 2;
     await expect.poll(() => editedSeconds(page)).toBeCloseTo(expected, 0);
@@ -66,7 +70,8 @@ test.describe("timeline editing", () => {
     // The editing controls pass axe in both themes, with a zoom selected.
     await page.getByRole("button", { name: /^Zoom 1, 2×/ }).click();
     for (const theme of ["Light", "Dark"]) {
-      await page.getByRole("radio", { name: theme }).check({ force: true });
+      await page.getByRole("button", { name: "Menu" }).click();
+      await page.getByRole("menuitemradio", { name: theme }).click();
       await expectAccessible(page);
     }
 

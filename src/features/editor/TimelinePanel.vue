@@ -793,7 +793,7 @@ onKeyStroke(" ", (event) => {
         <button
           type="button"
           class="font-timecode ml-1 rounded-md bg-secondary px-2 py-1 text-xs hover:bg-hover"
-          :aria-label="`Preview speed ${playback.rate.value}×, change`"
+          :aria-label="`${playback.rate.value}x preview speed, change`"
           data-testid="preview-rate"
           @click="cycleRate"
         >

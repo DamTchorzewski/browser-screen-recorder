@@ -102,6 +102,7 @@ const ducking = computed(() => {
           <ScanSearch class="size-4 text-accent" aria-hidden="true" />Auto-Zoom Engine
         </h3>
         <Switch
+          class="accent-switch"
           :model-value="engineOn"
           :disabled="autoZoom.running.value"
           aria-labelledby="az-title"
@@ -158,6 +159,7 @@ const ducking = computed(() => {
         <InfoTip label="About Cursor follow">{{ followHint }}</InfoTip>
       </span>
       <Switch
+        class="accent-switch"
         :model-value="options.follow"
         :disabled="!project.cursor"
         aria-labelledby="az-follow"
@@ -178,6 +180,7 @@ const ducking = computed(() => {
         <div class="flex items-center justify-between gap-3">
           <span id="az-follow" class="text-sm">Cursor follow</span>
           <Switch
+            class="accent-switch"
             :model-value="options.follow"
             :disabled="!project.cursor"
             aria-labelledby="az-follow"
@@ -227,6 +230,7 @@ const ducking = computed(() => {
         <InfoTip label="About Watermark redact">{{ WATERMARK_HINT }}</InfoTip>
       </span>
       <Switch
+        class="accent-switch"
         :model-value="!!watermark"
         aria-labelledby="az-watermark"
         @update:model-value="toggleWatermark"
@@ -246,6 +250,7 @@ const ducking = computed(() => {
         <div class="flex items-center justify-between gap-3">
           <span id="az-watermark" class="text-sm">Watermark redact</span>
           <Switch
+            class="accent-switch"
             :model-value="!!watermark"
             aria-labelledby="az-watermark"
             aria-describedby="az-watermark-hint"

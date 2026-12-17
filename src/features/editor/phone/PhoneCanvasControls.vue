@@ -126,11 +126,7 @@ function patchCamera(value: Partial<ProjectStyle["camera"]>): void {
 
     <div class="flex flex-col gap-2.5">
       <span id="pc-backdrop" class="text-sm text-muted-foreground">Backdrop Flow</span>
-      <div
-        class="-mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1"
-        role="radiogroup"
-        aria-labelledby="pc-backdrop"
-      >
+      <div class="grid grid-cols-5 gap-2.5" role="radiogroup" aria-labelledby="pc-backdrop">
         <button
           v-for="g in GRADIENTS"
           :key="g.name"
@@ -138,7 +134,7 @@ function patchCamera(value: Partial<ProjectStyle["camera"]>): void {
           role="radio"
           :aria-checked="selected === g.name"
           :aria-label="g.name"
-          class="size-14 shrink-0 rounded-xl ring-offset-2 ring-offset-card aria-checked:ring-2 aria-checked:ring-primary"
+          class="aspect-square rounded-xl ring-offset-2 ring-offset-card aria-checked:ring-2 aria-checked:ring-primary"
           :style="{ background: `linear-gradient(${g.angle}deg, ${g.from}, ${g.to})` }"
           @click="pick({ kind: 'gradient', from: g.from, to: g.to, angle: g.angle })"
         />
@@ -149,14 +145,14 @@ function patchCamera(value: Partial<ProjectStyle["camera"]>): void {
           role="radio"
           :aria-checked="selected === `image:${a.id}`"
           :aria-label="`Image ${a.name}`"
-          class="size-14 shrink-0 overflow-hidden rounded-xl ring-offset-2 ring-offset-card aria-checked:ring-2 aria-checked:ring-primary"
+          class="aspect-square overflow-hidden rounded-xl ring-offset-2 ring-offset-card aria-checked:ring-2 aria-checked:ring-primary"
           @click="pick({ kind: 'image', assetId: a.id })"
         >
           <AssetThumb :asset="a" />
         </button>
         <button
           type="button"
-          class="grid size-14 shrink-0 place-items-center rounded-xl border border-input bg-secondary text-foreground"
+          class="grid aspect-square place-items-center rounded-xl border border-input bg-secondary text-foreground"
           aria-label="Add an image backdrop"
           @click="fileInput?.click()"
         >

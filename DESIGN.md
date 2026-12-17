@@ -16,26 +16,30 @@ presets, settings) to this level.
   (waveform), auto-zoom (keyframe curve with diamond handles) and smart blur (regions); the playhead is a thin bright line.
 - **Smart Redact card** and the camera bubble as floating, glassy overlays on the stage.
 
-## How the studio looks now (2026-12-17)
+## How the studio looks now (2026-12-17, third concept pass)
 
-- The left column is titled "Media and overlays"; Recordings, Backdrops, Smart Blur and Presets each sit in their own
-  bordered tile, as in the concept.
-- The right column is titled "Look of the video" above Frame, Background, Window, Cursor and Camera, then "Auto-zoom and
-  redact": the Auto-zoom engine card (switch, Scale, Response) and the Cursor follow, Audio ducking and Watermark
-  redact rows.
-- The top bar shows the live microphone meter beside Record while a microphone is open.
-- The timeline: transport with the preview speed chip, track zoom and fullscreen; tracks Video, Audio, Auto-zoom (the
-  zoom curve with diamond keys over the zoom blocks) and Smart Blur.
-- On a phone (narrower than 768 px) the studio is its own screen from the phone concept, not the columns stacked: a
-  header with the name, state and Export; the stage; the transport; the tracks; and a bottom tab bar (Canvas, Zoom,
-  Blur, Audio, Presets) whose tabs open bottom sheets. The app bar steps aside there.
+- Top bar: the logo with FrameCraft and the real version, a real state pill (Studio active, Interrupted, Recording live);
+  in the middle the record button with a chevron menu (record, import) and the always-shown microphone meter; on the
+  right the project ⋮ menu, "Export Studio Cut" and a round app menu (pages, privacy, theme).
+- The left panel "Media & Overlays" and the right panel "Creative Canvas Controls" close with their X. Library cards:
+  icon, title, ⋮ menu, a large preview tile and a small grid. The right panel follows the concept's order; the rest of
+  the settings live under "Advanced" or inside the Cursor Follow row.
+- The stage sits in a dark rounded frame; a Smart Redact card lists the regions hidden at the playhead.
+- The timeline header holds the edit tools as icons, the centred transport with a plain play icon and the speed chip,
+  and the track zoom with fullscreen. Track labels: Video Track, Audio Track, Auto-Zoom, Smart Blur, the selected
+  track with a violet accent bar. Diamonds mark where kept parts of the clip meet.
+- Sliders and the auto-zoom toggles are violet; the phone's first canvas slider stays ember, as in its concept.
+- Help text sits behind small "i" buttons (toggletips) instead of lines under the controls.
+- On a phone (narrower than 768 px) the studio is its own screen: a header with the logo, the state, Export and the
+  project menu; the stage edge to edge; a scrubber above the transport; the tracks; and a bottom tab bar (Canvas, Zoom,
+  Blur, Audio, Presets) whose tabs open bottom sheets. Undo, redo and split are in the timeline's ⋮ menu.
 - The differences to both concepts, and what was left out, are in [docs/concept-review.md](docs/concept-review.md).
 
 ## What not to copy
 
 - A real person's photo as the camera bubble in demos and screenshots: use an illustrated or generated placeholder.
 - Garbled code in the preview: demo recordings show a real sample (this repository's own code or the demo page).
-- Version text like "v1.0.0" in the bar before it is true; "Studio Active" becomes a real state.
+- Version text that is not the real one: the bar reads it from `package.json`; "Studio Active" is a real state.
 - Gradient on every control: gradient only on Export, the record ring and the selected keyframe; the rest is neutral.
 
 ## Palette: "Studio Ember"

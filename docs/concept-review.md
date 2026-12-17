@@ -44,3 +44,44 @@ to copy"). Each row says what changes in this pass, or why it does not.
   Ducking an already recorded project is not possible: its two sources are one track by then.
 - Watermark redact: built, a blur box over the whole video in a corner, moved like any blur box.
 - Camera bubble with a ring: built.
+
+# Concept review, third pass (2026-12-17)
+
+The owner asked for every screen to match its concept closely. This pass changes the layout and the look; no feature was
+removed. Extra settings and help text moved into menus, collapsibles and info buttons. Screenshots of every screen were
+compared side by side with both concepts (`.scratch/readme-shots`, made by `scripts/readme-shots.mjs`).
+
+## Desktop
+
+| Concept                                                                                          | After this pass                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Logo, "FrameCraft", "v1.0.0" under it, green "Studio Active"                                     | Built. The version is the real one from `package.json`; the pill shows the real state: Studio active, Interrupted or Recording live                                                                                                 |
+| Record button with a chevron, microphone meter with bars                                         | Built. The chevron offers Record the screen and Import a video. The meter is always shown; its mic button runs a level check                                                                                                        |
+| Gradient "Export Studio Cut" on the right, avatar                                                | Built. In place of the avatar, a round menu: Projects, Presets, the privacy page and the theme (there are no accounts)                                                                                                              |
+| No project row above the stage                                                                   | The name, size and sound facts, Rename and Delete moved into a project ⋮ menu beside Export                                                                                                                                         |
+| Stage in a dark rounded frame; Smart Redact card with "BLURRED • AUTO-REDACT"                    | Built. The card lists the regions at the playhead; its chip says Blurred or Pixelated, and Auto-redact, Watermark or Manual                                                                                                         |
+| "Media & Overlays" with an X; cards with ⋮, a large tile and a small grid                        | Built: Recordings, Canvas Backdrops, Smart Blur (blurred preview, region grid, help in an info button), Presets (+ tile, grid)                                                                                                      |
+| Effects card                                                                                     | Left out, as in pass 2: no feature behind it                                                                                                                                                                                        |
+| Timeline header: icon, title, centred transport, plain play, speed chip, zoom slider, fullscreen | Built. Undo, Redo, Split, Add zoom, Auto-zoom, Cut quiet parts and Add blur are a compact icon group by the title                                                                                                                   |
+| Status line under the toolbar                                                                    | Tool results show for a few seconds as a note over the tracks; selection controls appear only while something is selected                                                                                                           |
+| Track labels Video Track (accent bar), Audio Track, Auto-Zoom, Smart Blur                        | Built. The accent bar marks the track of the selection, the video track by default                                                                                                                                                  |
+| Diamonds at cuts on the video clip; purple auto-zoom curve                                       | Built: a diamond wherever two kept parts of the clip meet                                                                                                                                                                           |
+| "Creative Canvas Controls" with an X, in the concept's order                                     | Built: text-only ratios (Source last), Canvas Padding (96px), Smooth Corner Radius, Drop Shadow Ambient, Backdrop Flow with +, the Auto-Zoom Engine card, then Cursor Follow, Audio Ducking and Watermark Redact rows with chevrons |
+| Purple sliders                                                                                   | Built                                                                                                                                                                                                                               |
+| —                                                                                                | Background type, colours, angle, shadow strength and the camera settings sit under "Advanced"; the cursor settings inside Cursor Follow                                                                                             |
+
+Both side panels close with their X and come back from the buttons above the stage; the choice is remembered.
+
+## Phone
+
+| Concept                                                                                                              | After this pass                                                                       |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Logo, "FrameCraft", green "Studio Active", Export                                                                    | Built. The logo goes back to Projects; the project name and actions are in the ⋮ menu |
+| Preview edge to edge with the camera bubble                                                                          | Built (the bubble shows when the recording has a camera; imported videos have none)   |
+| Scrubber above pause, rewind, fast-forward, "1.2x", "00:15 / 01:00"                                                  | Built                                                                                 |
+| Timeline header with a zoom slider, no undo row                                                                      | Built: Undo, Redo and Split are in the timeline's ⋮ menu                              |
+| Video Track active with an accent bar; Audio Track, Auto-Zoom, Smart Blur                                            | Built                                                                                 |
+| Canvas sheet: "Canvas Padding (48px)", Backdrop Flow ending with +, first slider pink                                | Built                                                                                 |
+| Zoom sheet: Smart Redact card on the stage, Cursor Follow and Watermark Redact toggles, Audio Ducking with a chevron | Built; the help lines are info buttons now                                            |
+
+Left out on purpose: the concept's avatar and people, its code, and its "Mobile" and "iOS showcase" captions.
