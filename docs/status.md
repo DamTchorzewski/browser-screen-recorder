@@ -35,6 +35,14 @@ Known limits of v1.0, by design (decisions.md): the tracker follows the standard
 recorded; Hide text needs Chromium's text detector (Experimental Web Platform features); sound from the screen
 exists in Chromium only.
 
+## After v1.0, in develop (2026-12-17)
+
+Second pass against the desktop and phone concepts ([concept-review.md](concept-review.md)): microphone meter, audio
+ducking while recording, camera ring, Auto-zoom scale/response/cursor follow, zoom curve track, Watermark redact,
+preview speed, track zoom, fullscreen stage, Import a video, and the phone studio with bottom tabs and sheets. Tests:
+`engine/audio/audio.test.ts`, `auto-zoom-options.test.ts`, `cursor-follow.test.ts`, `concept.spec.ts`,
+`phone.spec.ts`. Ducking needs both sources while recording; it cannot be added to a recording afterwards.
+
 ## Launch checklist (`reops/standards/open-source.md`)
 
 - [x] README with the hero GIF, badges, comparison, light and dark screenshots; logo and social preview

@@ -124,8 +124,11 @@ const shot = (name) => page.screenshot({ path: `${OUT}/${name}.png` });
 
 await page.goto(`${BASE}/record`);
 await page.getByRole("button", { name: "Choose what to share" }).waitFor();
-await page.waitForTimeout(800);
+// The level check shows the live microphone meter in the top bar, as in the concept.
+await page.getByRole("button", { name: "Check the level" }).click();
+await page.waitForTimeout(1500);
 await shot("desk-record");
+await page.getByRole("button", { name: "Stop the check" }).click();
 for (const name of ["Camera bubble", "3-second countdown", "Microphone", "Sound from the screen"]) {
   const toggle = page.getByRole("switch", { name });
   if ((await toggle.getAttribute("aria-checked")) === "true") await toggle.click();
@@ -173,13 +176,51 @@ const phone = await browser.newContext({
   serviceWorkers: "block",
 });
 const mp = await phone.newPage();
-for (const [name, url] of [
-  ["mob-record", "/record"],
-  ["mob-presets", "/presets"],
+await mp.addInitScript(fakeDesktop);
+// A phone cannot capture its screen in a browser: the demo desktop is recorded in the page (as the phone's own
+// screen recorder would) and imported, then edited in the phone studio.
+await mp.goto(`${BASE}/`);
+const clip = await mp.evaluate(async () => {
+  const stream = await navigator.mediaDevices.getDisplayMedia();
+  const recorder = new MediaRecorder(stream, { mimeType: "video/webm;codecs=vp9" });
+  const chunks = [];
+  recorder.ondataavailable = (e) => chunks.push(e.data);
+  recorder.start(500);
+  await new Promise((r) => setTimeout(r, 6500));
+  await new Promise((r) => {
+    recorder.onstop = r;
+    recorder.stop();
+  });
+  const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
+  let text = "";
+  for (let i = 0; i < bytes.length; i++) text += String.fromCharCode(bytes[i]);
+  return btoa(text);
+});
+await mp.getByTestId("import-file").setInputFiles({
+  name: "Profile walkthrough.webm",
+  mimeType: "video/webm",
+  buffer: Buffer.from(clip, "base64"),
+});
+await mp.waitForURL(/\/projects\/[\w-]+$/);
+const tools = mp.getByRole("navigation", { name: "Studio tools" });
+await tools.getByRole("button", { name: "Zoom" }).click();
+await mp.getByRole("button", { name: "Add a zoom at the playhead" }).click();
+await mp.keyboard.press("Escape");
+await mp.getByRole("button", { name: "Forward 5 seconds" }).click();
+await mp.getByRole("button", { name: "Back 5 seconds" }).click();
+await mp.waitForTimeout(1500);
+await mp.screenshot({ path: `${OUT}/mob-studio.png` });
+for (const [tab, name] of [
+  ["Canvas", "mob-canvas"],
+  ["Zoom", "mob-zoom"],
 ]) {
-  await mp.goto(`${BASE}${url}`);
-  await mp.waitForTimeout(1200);
+  await tools.getByRole("button", { name: tab }).click();
+  await mp.waitForTimeout(900);
   await mp.screenshot({ path: `${OUT}/${name}.png` });
+  await tools.getByRole("button", { name: tab }).click();
 }
+await mp.goto(`${BASE}/presets`);
+await mp.waitForTimeout(1200);
+await mp.screenshot({ path: `${OUT}/mob-presets.png` });
 await browser.close();
 console.log("shots written to", OUT);

@@ -21,16 +21,20 @@ Auto-zoom on clicks, a smooth cursor, blur that follows secrets, cuts of the qui
 ## Features
 
 - **Record** a screen, window or tab with the sound of the screen, a microphone and a camera bubble; a countdown,
-  pause and resume, and every second written to disk as it is recorded, so a crash loses at most one second.
+  pause and resume, a live microphone meter, **audio ducking** (the screen sound goes quieter while you speak), and
+  every second written to disk as it is recorded, so a crash loses at most one second.
+- **Import a video** (MP4, WebM, MOV) recorded anywhere else, such as a phone's own screen recorder, to edit and export.
 - **Studio look**: gradient, colour, image or blurred-wallpaper backdrops, padding, rounded corners, shadow, the
-  camera bubble's place and shape, and 16:9, 9:16, 1:1 and 4:5 frames, drawn by one WebGL2 pass.
+  camera bubble's place, shape and ring, and 16:9, 9:16, 1:1 and 4:5 frames, drawn by one WebGL2 pass.
 - **Auto-zoom**: the cursor is found in the video itself and each group of clicks gets an eased zoom you can move,
-  aim or delete; the drawn cursor glides, rings its clicks and hides while it rests
+  aim or delete, with a scale, a response and **cursor follow**, drawn as a curve on the timeline; the drawn cursor
+  glides, rings its clicks and hides while it rests
   ([ADR 0007](docs/adr/0007-masked-template-tracker-and-synthetic-fixtures.md)).
 - **Timeline**: split, trim, cut, speed up (0.5× to 4×), zoom by hand, undo and redo, and **Cut quiet parts**, which
   cuts every still and silent stretch of two seconds or more in one step
   ([ADR 0009](docs/adr/0009-quiet-parts-from-motion-and-loudness.md)).
-- **Smart Blur**: blur or pixelate a box that follows the content as it scrolls
+- **Smart Blur**: blur or pixelate a box that follows the content as it scrolls, and **Watermark redact** for a
+  corner over the whole video
   ([ADR 0008](docs/adr/0008-tracked-blur-regions-and-json-presets.md)).
 - **Export** MP4 (H.264 or AV1 + AAC), WebM (VP9 + Opus) or GIF, 720p to 4K at 24, 30 or 60 fps, with progress and
   cancel, encoded by the hardware through WebCodecs in a worker.
@@ -63,7 +67,9 @@ only static files ([ADR 0001](docs/adr/0001-browser-only-vue-app.md)).
 - **Local-first**: recordings live in the browser's private file storage (OPFS); nothing is sent anywhere, and every
   end-to-end test fails on a request to another host.
 - **What you see is what you export**: the preview and the export draw each frame with the same compositor.
-- **Cross-platform**: Windows, macOS, Linux and ChromeOS, in any current desktop browser; no install.
+- **Cross-platform**: Windows, macOS, Linux and ChromeOS, in any current desktop browser; no install. On a phone the
+  studio has its own layout (bottom tabs and sheets) to edit and export imported videos: phone browsers cannot
+  capture the screen.
 
 ## Tech stack
 

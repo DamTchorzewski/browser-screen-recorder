@@ -16,12 +16,20 @@ presets, settings) to this level.
   (waveform), auto-zoom (keyframe curve with diamond handles) and smart blur (regions); the playhead is a thin bright line.
 - **Smart Redact card** and the camera bubble as floating, glassy overlays on the stage.
 
-## How the studio looks now (2026-12-16)
+## How the studio looks now (2026-12-17)
 
 - The left column is titled "Media and overlays"; Recordings, Backdrops, Smart Blur and Presets each sit in their own
   bordered tile, as in the concept.
-- The right column is titled "Look of the video" above Frame, Background, Window, Cursor and Camera.
-- On a phone the columns stack (stage and timeline first, then the library and the inspector) with the same tiles.
+- The right column is titled "Look of the video" above Frame, Background, Window, Cursor and Camera, then "Auto-zoom and
+  redact": the Auto-zoom engine card (switch, Scale, Response) and the Cursor follow, Audio ducking and Watermark
+  redact rows.
+- The top bar shows the live microphone meter beside Record while a microphone is open.
+- The timeline: transport with the preview speed chip, track zoom and fullscreen; tracks Video, Audio, Auto-zoom (the
+  zoom curve with diamond keys over the zoom blocks) and Smart Blur.
+- On a phone (narrower than 768 px) the studio is its own screen from the phone concept, not the columns stacked: a
+  header with the name, state and Export; the stage; the transport; the tracks; and a bottom tab bar (Canvas, Zoom,
+  Blur, Audio, Presets) whose tabs open bottom sheets. The app bar steps aside there.
+- The differences to both concepts, and what was left out, are in [docs/concept-review.md](docs/concept-review.md).
 
 ## What not to copy
 
