@@ -76,6 +76,8 @@ const props = defineProps<{
   autoZoom: AutoZoom;
   quietCut: QuietCut;
   smartBlur: SmartBlur;
+  /** The phone studio: its own transport sits above, the tools in its sheets; only the tracks and edits here. */
+  phone?: boolean;
 }>();
 const selection = defineModel<TimelineSelection>("selection", { default: null });
 const { playing, time, duration } = props.playback;
@@ -330,12 +332,18 @@ function fullscreen(): void {
   void document.getElementById("studio-stage")?.requestFullscreen();
 }
 
-/** Ruler ticks: a label every 1, 2, 5, 10 or 30 s, whichever gives about eight labels. */
+/** Seconds between ruler labels: about eight across the panel, more when the tracks are zoomed in. */
+const tickStep = computed(
+  () =>
+    [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find(
+      (s) => duration.value / s <= 8 * trackZoom.value,
+    ) ?? 600,
+);
+/** Ruler ticks at every step. */
 const ticks = computed(() => {
   const d = duration.value;
   if (!d) return [];
-  const step =
-    [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find((s) => d / s <= 8 * trackZoom.value) ?? 600;
+  const step = tickStep.value;
   const out: { t: number; left: number }[] = [];
   for (let t = 0; t <= d + 1e-6; t += step) out.push({ t, left: (t / d) * 100 });
   return out;
@@ -549,8 +557,45 @@ onKeyStroke(" ", (event) => {
 </script>
 
 <template>
-  <section class="panel flex flex-col gap-3 p-3 sm:p-4" aria-labelledby="timeline-title">
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+  <section
+    :class="phone ? 'flex flex-col gap-2 px-3 py-2' : 'panel flex flex-col gap-3 p-3 sm:p-4'"
+    aria-labelledby="timeline-title"
+  >
+    <div v-if="phone" class="flex items-center gap-2">
+      <h2 id="timeline-title" class="flex items-center gap-2 text-sm font-semibold">
+        <Film class="size-4 text-muted-foreground" aria-hidden="true" />Timeline
+      </h2>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        class="ml-auto"
+        aria-label="Show less of the recording"
+        :disabled="trackZoom <= 1"
+        @click="setTrackZoom(trackZoom / 1.5)"
+      >
+        <ZoomOut aria-hidden="true" />
+      </Button>
+      <Slider
+        class="w-24"
+        :model-value="[trackZoom]"
+        :min="1"
+        :max="8"
+        :step="0.1"
+        thumb-label="Track zoom"
+        :value-text="`${trackZoom.toFixed(1)} times`"
+        @update:model-value="(v) => setTrackZoom(v?.[0] ?? 1)"
+      />
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Show more detail"
+        :disabled="trackZoom >= 8"
+        @click="setTrackZoom(trackZoom * 1.5)"
+      >
+        <ZoomIn aria-hidden="true" />
+      </Button>
+    </div>
+    <div v-else class="flex flex-wrap items-center gap-x-4 gap-y-2">
       <h2 id="timeline-title" class="flex items-center gap-2 text-sm font-semibold">
         <Film class="size-4 text-muted-foreground" aria-hidden="true" />Timeline
       </h2>
@@ -664,38 +709,40 @@ onKeyStroke(" ", (event) => {
       <Button variant="ghost" size="sm" aria-keyshortcuts="S" @click="split">
         <Scissors aria-hidden="true" />Split
       </Button>
-      <Button variant="ghost" size="sm" aria-keyshortcuts="Z" @click="addZoomHere">
-        <ZoomIn aria-hidden="true" />Add zoom
-      </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        :disabled="autoZoom.running.value"
-        :aria-busy="autoZoom.running.value"
-        @click="autoZoom.run()"
-      >
-        <Sparkles aria-hidden="true" class="text-accent" />
-        <span v-if="autoZoom.running.value" class="font-timecode tabular-nums">{{
-          autoZoom.label.value
-        }}</span>
-        <template v-else>Auto-zoom</template>
-      </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        :disabled="quietCut.running.value"
-        :aria-busy="quietCut.running.value"
-        @click="quietCut.run()"
-      >
-        <ScissorsLineDashed aria-hidden="true" />
-        <span v-if="quietCut.running.value" class="font-timecode tabular-nums">{{
-          quietCut.label.value
-        }}</span>
-        <template v-else>Cut quiet parts</template>
-      </Button>
-      <Button variant="ghost" size="sm" aria-keyshortcuts="B" @click="addBlurHere">
-        <EyeOff aria-hidden="true" />Add blur
-      </Button>
+      <template v-if="!phone">
+        <Button variant="ghost" size="sm" aria-keyshortcuts="Z" @click="addZoomHere">
+          <ZoomIn aria-hidden="true" />Add zoom
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          :disabled="autoZoom.running.value"
+          :aria-busy="autoZoom.running.value"
+          @click="autoZoom.run()"
+        >
+          <Sparkles aria-hidden="true" class="text-accent" />
+          <span v-if="autoZoom.running.value" class="font-timecode tabular-nums">{{
+            autoZoom.label.value
+          }}</span>
+          <template v-else>Auto-zoom</template>
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          :disabled="quietCut.running.value"
+          :aria-busy="quietCut.running.value"
+          @click="quietCut.run()"
+        >
+          <ScissorsLineDashed aria-hidden="true" />
+          <span v-if="quietCut.running.value" class="font-timecode tabular-nums">{{
+            quietCut.label.value
+          }}</span>
+          <template v-else>Cut quiet parts</template>
+        </Button>
+        <Button variant="ghost" size="sm" aria-keyshortcuts="B" @click="addBlurHere">
+          <EyeOff aria-hidden="true" />Add blur
+        </Button>
+      </template>
 
       <template v-if="selectedSegment">
         <span class="mx-1 h-5 w-px bg-border" aria-hidden="true" />
@@ -849,7 +896,7 @@ onKeyStroke(" ", (event) => {
                 :key="tick.t"
                 class="font-timecode absolute top-0 -translate-x-1/2 text-2xs text-muted-foreground first:translate-x-0"
                 :style="{ left: `${tick.left}%` }"
-                >{{ formatTimecode(tick.t, 0) }}</span
+                >{{ formatTimecode(tick.t, tickStep < 1 ? 1 : 0) }}</span
               >
             </div>
             <input
@@ -972,7 +1019,11 @@ onKeyStroke(" ", (event) => {
               <span
                 v-if="!edit?.zooms.length"
                 class="pointer-events-none absolute inset-0 flex items-center px-2 text-2xs text-muted-foreground"
-                >Press Z or Add zoom to zoom in at the playhead</span
+                >{{
+                  phone
+                    ? "Add a zoom in the Zoom tab"
+                    : "Press Z or Add zoom to zoom in at the playhead"
+                }}</span
               >
               <div
                 v-for="(z, i) in edit?.zooms ?? []"
@@ -1044,7 +1095,11 @@ onKeyStroke(" ", (event) => {
               <span
                 v-if="!edit?.blurs.length"
                 class="pointer-events-none absolute inset-0 flex items-center px-2 text-2xs text-muted-foreground"
-                >Press B or Add blur to hide something on screen</span
+                >{{
+                  phone
+                    ? "Add a blur in the Blur tab"
+                    : "Press B or Add blur to hide something on screen"
+                }}</span
               >
               <div
                 v-for="(b, i) in edit?.blurs ?? []"

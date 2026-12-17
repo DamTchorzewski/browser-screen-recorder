@@ -122,7 +122,11 @@ export function computeLayout(
         : style.camera.shape === "rounded"
           ? side * 0.22
           : 0;
-    cam = { rect, radius: camRadius, ring: style.camera.ring ? Math.max(2, side * 0.035) : 0 };
+    cam = {
+      rect,
+      radius: camRadius,
+      ring: style.camera.ring !== false ? Math.max(2, side * 0.035) : 0,
+    };
   }
 
   return {

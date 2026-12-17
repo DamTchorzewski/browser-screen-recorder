@@ -30,9 +30,13 @@ test.describe("other browsers", () => {
     if (!(await page.getByRole("button", { name: "Choose what to share" }).count())) {
       // Playwright's builds lack a feature real browsers have (WebKit has no screen capture on Windows and Linux,
       // headless Firefox on Linux no private file storage): the page says so and names what is missing.
+      // Without screen capture the page says so and offers the import instead.
       await expect(
-        page.getByText("This browser is missing a feature recording needs."),
+        page
+          .getByText("This browser is missing a feature recording needs.")
+          .or(page.getByText("This browser cannot capture the screen")),
       ).toBeVisible();
+      await expect(page.getByRole("button", { name: "Import a video" })).toBeVisible();
       expect(await capabilities.filter({ hasText: /:\s*missing/ }).count()).toBeGreaterThan(0);
       return;
     }

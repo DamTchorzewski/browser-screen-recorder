@@ -52,8 +52,8 @@ export const styleSchema = z.object({
     shape: z.enum(CAMERA_SHAPES),
     /** Diameter (or side) in points. */
     size: z.number().min(80).max(540),
-    /** A ring in the signature colours around the bubble; missing on styles from before the second pass. */
-    ring: z.boolean().default(true),
+    /** A ring in the signature colours around the bubble; missing (styles from before it existed) means on. */
+    ring: z.boolean().optional(),
   }),
   /** The cursor, once Auto-zoom has found it in the recording. */
   cursor: z.object({

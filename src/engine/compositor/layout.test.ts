@@ -178,12 +178,8 @@ describe("camera ring", () => {
     expect(off.camera?.ring).toBe(0);
   });
 
-  it("is on for styles saved before the ring existed", async () => {
-    const { parseStyle } = await import("./style");
-    const old = {
-      ...defaultStyle(),
-      camera: { visible: true, position: "top-left", shape: "circle", size: 200 },
-    };
-    expect(parseStyle(old).camera.ring).toBe(true);
+  it("is on for styles saved before the ring existed", () => {
+    const camera = { visible: true, position: "top-left", shape: "circle", size: 200 } as const;
+    expect(computeLayout(style({ camera }), FHD, FHD, cam).camera?.ring).toBeGreaterThan(0);
   });
 });
