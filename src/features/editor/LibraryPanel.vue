@@ -1,7 +1,23 @@
 <script setup lang="ts">
-import { Bookmark, Clapperboard, EyeOff, ImagePlus, Layers, ScanText, Sparkle } from "@lucide/vue";
+import {
+  Bookmark,
+  Clapperboard,
+  EyeOff,
+  FolderOpen,
+  ImagePlus,
+  Image as ImageIcon,
+  Plus,
+  ScanText,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+} from "@lucide/vue";
 import { computed, ref } from "vue";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import InfoTip from "@/components/InfoTip.vue";
+import type { Blur } from "@/engine/timeline/blur";
+import LibraryCard from "./LibraryCard.vue";
 import {
   Dialog,
   DialogContent,
@@ -9,7 +25,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -37,8 +52,17 @@ const props = defineProps<{
   /** The browser can read text in a frame (Shape Detection API). */
   canHideText: boolean;
   blurBusy: boolean;
+  /** The blur regions of the edit, to pick one from the grid. */
+  blurs: Blur[];
+  selectedBlur: string | null;
 }>();
-const emit = defineEmits<{ upload: [file: File]; addBlur: []; hideText: [] }>();
+const emit = defineEmits<{
+  upload: [file: File];
+  addBlur: [];
+  hideText: [];
+  selectBlur: [id: string];
+  close: [];
+}>();
 
 const gallery = usePresets();
 const exportSettings = useExportSettings();
@@ -78,44 +102,100 @@ function onFile(event: Event): void {
   input.value = "";
 }
 
-const others = computed(() => props.recordings.slice(0, 8));
+/** The grid next to the current recording: up to six others, newest first. */
+const others = computed(() =>
+  props.recordings.filter((p) => p.id !== props.current.id).slice(0, 6),
+);
+const backdropCss = computed(() => {
+  const bg = style.value.background;
+  if (bg.kind === "gradient") return `linear-gradient(${bg.angle}deg, ${bg.from}, ${bg.to})`;
+  if (bg.kind === "solid") return bg.color;
+  return undefined;
+});
+const backdropName = computed(() => {
+  const bg = style.value.background;
+  if (bg.kind === "image") return "Image";
+  if (bg.kind === "solid") return "Colour";
+  if (bg.kind === "blur") return "Blurred";
+  return selected.value ?? "Custom";
+});
+const currentAsset = computed(() => {
+  const bg = style.value.background;
+  return bg.kind === "image" ? props.assets.find((a) => a.id === bg.assetId) : undefined;
+});
 </script>
 
 <template>
   <div class="flex flex-col gap-3">
-    <p class="text-base font-semibold">Media and overlays</p>
-    <section class="tile flex flex-col gap-3" aria-labelledby="lib-recordings">
-      <h2 id="lib-recordings" class="flex items-center gap-2 text-sm font-semibold">
-        <Clapperboard class="size-4 text-muted-foreground" aria-hidden="true" />Recordings
-      </h2>
-      <ul class="grid grid-cols-2 gap-2">
+    <div class="flex items-center justify-between">
+      <p class="text-base font-semibold">Media &amp; Overlays</p>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Close media and overlays"
+        @click="emit('close')"
+      >
+        <X aria-hidden="true" />
+      </Button>
+    </div>
+
+    <LibraryCard id="lib-recordings" title="Recordings" :icon="Clapperboard">
+      <template #menu>
+        <DropdownMenuItem as-child>
+          <RouterLink to="/"><FolderOpen aria-hidden="true" />All projects</RouterLink>
+        </DropdownMenuItem>
+      </template>
+      <template #preview>
+        <div
+          class="h-full rounded-lg bg-stage ring-2 ring-primary"
+          :title="current.name"
+          aria-hidden="true"
+        >
+          <ThumbImage :blob="current.thumbnail" />
+        </div>
+        <span class="sr-only">This recording: {{ current.name }}</span>
+        <span class="badge">{{ formatTimecode(current.durationMs / 1000, 0) }}</span>
+      </template>
+      <ul class="grid grid-cols-2 gap-1.5" aria-label="Other recordings">
         <li v-for="p in others" :key="p.id">
           <RouterLink
             :to="{ name: 'project', params: { id: p.id } }"
-            class="group relative block aspect-video overflow-hidden rounded-md bg-stage ring-1 ring-border aria-[current=page]:ring-2 aria-[current=page]:ring-primary"
-            :aria-current="p.id === current.id ? 'page' : undefined"
+            class="relative block aspect-video overflow-hidden rounded-md bg-stage ring-1 ring-border hover:ring-foreground/40"
             :title="p.name"
           >
             <ThumbImage :blob="p.thumbnail" />
             <span class="sr-only">{{ p.name }}</span>
-            <span
-              class="font-timecode absolute right-1 bottom-1 rounded-sm bg-stage/85 px-1 text-2xs text-foreground"
-              >{{ formatTimecode(p.durationMs / 1000, 0) }}</span
-            >
           </RouterLink>
         </li>
+        <li
+          v-for="n in Math.max(0, 2 - others.length)"
+          :key="`empty-${n}`"
+          class="aspect-video rounded-md border border-dashed border-border"
+          aria-hidden="true"
+        />
       </ul>
-    </section>
+    </LibraryCard>
 
-    <section class="tile flex flex-col gap-3" aria-labelledby="lib-backdrops">
-      <h2 id="lib-backdrops" class="flex items-center gap-2 text-sm font-semibold">
-        <Layers class="size-4 text-muted-foreground" aria-hidden="true" />Backdrops
-      </h2>
+    <LibraryCard id="lib-backdrops" title="Canvas Backdrops" :icon="ImageIcon">
+      <template #menu>
+        <DropdownMenuItem @select="fileInput?.click()">
+          <ImagePlus aria-hidden="true" />Add an image
+        </DropdownMenuItem>
+      </template>
+      <template #preview>
+        <div class="h-full w-full" :style="{ background: backdropCss }" aria-hidden="true">
+          <AssetThumb v-if="currentAsset" :asset="currentAsset" />
+          <div v-else-if="style.background.kind === 'blur'" class="h-full w-full scale-125 blur-md">
+            <ThumbImage :blob="current.thumbnail" />
+          </div>
+        </div>
+        <span class="badge">{{ backdropName }}</span>
+      </template>
       <ToggleGroup
         type="single"
         :model-value="selected"
         aria-labelledby="lib-backdrops"
-        class="grid grid-cols-3 gap-2 bg-transparent p-0 lg:grid-cols-2 xl:grid-cols-3"
+        class="grid grid-cols-3 gap-1.5 bg-transparent p-0"
         @update:model-value="pick"
       >
         <ToggleGroupItem
@@ -124,7 +204,7 @@ const others = computed(() => props.recordings.slice(0, 8));
           :value="g.name"
           :aria-label="g.name"
           :title="g.name"
-          class="aspect-[4/3] min-h-0 rounded-md p-0 ring-offset-2 ring-offset-card data-[state=on]:ring-2 data-[state=on]:ring-foreground"
+          class="swatch"
           :style="{ background: `linear-gradient(${g.angle}deg, ${g.from}, ${g.to})` }"
         />
         <ToggleGroupItem
@@ -133,120 +213,177 @@ const others = computed(() => props.recordings.slice(0, 8));
           :value="`image:${a.id}`"
           :aria-label="`Image ${a.name}`"
           :title="a.name"
-          class="aspect-[4/3] min-h-0 overflow-hidden rounded-md p-0 ring-offset-2 ring-offset-card data-[state=on]:ring-2 data-[state=on]:ring-foreground"
+          class="swatch overflow-hidden"
         >
           <AssetThumb :asset="a" />
         </ToggleGroupItem>
       </ToggleGroup>
-      <button
-        type="button"
-        class="flex min-h-9 items-center justify-center gap-2 rounded-md border border-dashed border-input text-sm text-muted-foreground hover:bg-hover hover:text-foreground"
-        @click="fileInput?.click()"
-      >
-        <ImagePlus class="size-4" aria-hidden="true" />Add an image
-      </button>
-      <input
-        ref="fileInput"
-        type="file"
-        accept="image/jpeg,image/png,image/webp,image/avif"
-        class="sr-only"
-        tabindex="-1"
-        aria-hidden="true"
-        @change="onFile"
-      />
-    </section>
+      <template #after>
+        <input
+          ref="fileInput"
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/avif"
+          class="sr-only"
+          tabindex="-1"
+          aria-hidden="true"
+          @change="onFile"
+        />
+      </template>
+    </LibraryCard>
 
-    <section class="tile flex flex-col gap-3" aria-labelledby="lib-blur">
-      <h2 id="lib-blur" class="flex items-center gap-2 text-sm font-semibold">
-        <EyeOff class="size-4 text-muted-foreground" aria-hidden="true" />Smart Blur
-      </h2>
-      <p class="text-xs text-muted-foreground">
-        Cover an address, a token or a face. Place the box on the stage, then let it follow the
-        content.
-      </p>
-      <div class="flex flex-col gap-2">
-        <Button variant="outline" size="sm" @click="emit('addBlur')">
+    <LibraryCard id="lib-blur" title="Smart Blur" :icon="EyeOff">
+      <template #extra>
+        <InfoTip label="About Smart Blur">
+          Cover an address, a token or a face. Place the box on the stage, then let it follow the
+          content.
+          <template v-if="!canHideText">
+            Hide private text needs the browser's text detector: in Chrome or Edge, turn on
+            Experimental Web Platform features in chrome://flags.
+          </template>
+        </InfoTip>
+      </template>
+      <template #menu>
+        <DropdownMenuItem @select="emit('addBlur')">
           <EyeOff aria-hidden="true" />Add blur at playhead
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          :disabled="!canHideText || blurBusy"
-          aria-describedby="hide-text-hint"
-          @click="emit('hideText')"
-        >
+        </DropdownMenuItem>
+        <DropdownMenuItem :disabled="!canHideText || blurBusy" @select="emit('hideText')">
           <ScanText aria-hidden="true" />Hide private text
-        </Button>
-        <p id="hide-text-hint" class="text-2xs text-muted-foreground">
-          <template v-if="canHideText">
-            Finds e-mail addresses, phone numbers and keys in the frame on screen.
-          </template>
-          <template v-else>
-            Needs the browser's text detector: in Chrome or Edge, turn on Experimental Web Platform
-            features in chrome://flags.
-          </template>
-        </p>
-      </div>
-    </section>
-
-    <section class="tile flex flex-col gap-3" aria-labelledby="lib-presets">
-      <h2 id="lib-presets" class="flex items-center gap-2 text-sm font-semibold">
-        <Sparkle class="size-4 text-muted-foreground" aria-hidden="true" />Presets
-      </h2>
-      <ul class="grid grid-cols-2 gap-2 lg:grid-cols-4 xl:grid-cols-2">
-        <li v-for="p in allPresets" :key="p.key">
+        </DropdownMenuItem>
+      </template>
+      <template #preview>
+        <div class="h-full w-full scale-110 blur-[6px] saturate-150" aria-hidden="true">
+          <ThumbImage :blob="current.thumbnail" />
+        </div>
+        <span class="badge">{{ blurs.length === 1 ? "1 region" : `${blurs.length} regions` }}</span>
+      </template>
+      <ul class="grid grid-cols-3 gap-1.5" aria-label="Blur regions">
+        <li>
           <button
             type="button"
-            class="group flex w-full flex-col gap-1 rounded-md p-1 text-left text-xs hover:bg-hover"
-            :aria-label="`Apply the ${p.preset.name} preset`"
-            @click="style = gallery.apply(p.preset)"
+            class="swatch grid w-full place-items-center border border-dashed border-input text-muted-foreground hover:bg-hover hover:text-foreground"
+            aria-label="Add blur at playhead"
+            title="Add blur at playhead"
+            @click="emit('addBlur')"
           >
-            <span class="grid aspect-[4/3] w-full place-items-center rounded-sm bg-stage p-1">
-              <PresetThumb :preset-style="p.preset.style" class="h-full max-w-full" />
-            </span>
-            <span class="truncate px-0.5">{{ p.preset.name }}</span>
+            <Plus class="size-4" aria-hidden="true" />
+          </button>
+        </li>
+        <li>
+          <button
+            type="button"
+            class="swatch grid w-full place-items-center border border-input text-muted-foreground hover:bg-hover hover:text-foreground disabled:opacity-40"
+            aria-label="Hide private text"
+            title="Hide private text"
+            :disabled="!canHideText || blurBusy"
+            @click="emit('hideText')"
+          >
+            <ScanText class="size-4" aria-hidden="true" />
+          </button>
+        </li>
+        <li v-for="(b, i) in blurs" :key="b.id">
+          <button
+            type="button"
+            class="swatch grid w-full place-items-center border text-2xs font-medium"
+            :class="
+              b.id === selectedBlur
+                ? 'border-transparent bg-foreground text-background'
+                : 'border-input bg-secondary text-muted-foreground hover:text-foreground'
+            "
+            :aria-label="`Select blur ${i + 1}`"
+            :aria-pressed="b.id === selectedBlur"
+            @click="emit('selectBlur', b.id)"
+          >
+            {{ i + 1 }}
           </button>
         </li>
       </ul>
-      <Dialog v-model:open="saving">
-        <DialogTrigger as-child>
-          <Button variant="outline" size="sm"><Bookmark aria-hidden="true" />Save this look</Button>
-        </DialogTrigger>
-        <DialogContent class="sm:max-w-md">
-          <form class="flex flex-col gap-4" @submit.prevent="saveLook">
-            <DialogHeader>
-              <DialogTitle>Save this look as a preset</DialogTitle>
-              <DialogDescription>
-                The aspect, backdrop, frame, camera bubble, cursor and your export settings. An
-                image backdrop is saved as the blurred recording.
-              </DialogDescription>
-            </DialogHeader>
-            <div class="flex flex-col gap-2">
-              <Label for="preset-name">Preset name</Label>
-              <Input id="preset-name" v-model="presetName" maxlength="60" required />
-            </div>
-            <DialogFooter>
-              <Button type="submit" :disabled="!presetName.trim()">Save preset</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-      <p v-if="gallery.message.value" role="status" class="text-xs text-muted-foreground">
-        {{ gallery.message.value }}
-      </p>
-      <RouterLink to="/presets" class="text-xs text-link underline underline-offset-2">
-        All presets, import and export
-      </RouterLink>
-    </section>
+    </LibraryCard>
+
+    <LibraryCard id="lib-presets" title="Presets" :icon="SlidersHorizontal">
+      <template #menu>
+        <DropdownMenuItem as-child>
+          <RouterLink to="/presets"
+            ><Sparkles aria-hidden="true" />All presets, import and export</RouterLink
+          >
+        </DropdownMenuItem>
+      </template>
+      <template #preview>
+        <button
+          type="button"
+          class="grid h-full w-full place-items-center rounded-lg border-2 border-dashed border-input text-muted-foreground hover:bg-hover hover:text-foreground"
+          aria-label="Save this look"
+          title="Save this look as a preset"
+          @click="saving = true"
+        >
+          <Plus class="size-6" aria-hidden="true" />
+        </button>
+      </template>
+      <ul class="grid max-h-40 grid-cols-3 gap-1.5 overflow-y-auto" aria-label="Presets to apply">
+        <li v-for="p in allPresets" :key="p.key">
+          <button
+            type="button"
+            class="swatch grid w-full place-items-center bg-stage p-0.5 ring-1 ring-border hover:ring-foreground/40"
+            :aria-label="`Apply the ${p.preset.name} preset`"
+            :title="p.preset.name"
+            @click="style = gallery.apply(p.preset)"
+          >
+            <PresetThumb :preset-style="p.preset.style" class="h-full max-w-full" />
+          </button>
+        </li>
+      </ul>
+      <template #after>
+        <p v-if="gallery.message.value" role="status" class="text-xs text-muted-foreground">
+          {{ gallery.message.value }}
+        </p>
+      </template>
+    </LibraryCard>
+
+    <Dialog v-model:open="saving">
+      <DialogContent class="sm:max-w-md">
+        <form class="flex flex-col gap-4" @submit.prevent="saveLook">
+          <DialogHeader>
+            <DialogTitle>Save this look as a preset</DialogTitle>
+            <DialogDescription>
+              The aspect, backdrop, frame, camera bubble, cursor and your export settings. An image
+              backdrop is saved as the blurred recording.
+            </DialogDescription>
+          </DialogHeader>
+          <div class="flex flex-col gap-2">
+            <Label for="preset-name">Preset name</Label>
+            <Input id="preset-name" v-model="presetName" maxlength="60" required />
+          </div>
+          <DialogFooter>
+            <Button type="submit" :disabled="!presetName.trim()"
+              ><Bookmark aria-hidden="true" />Save preset</Button
+            >
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   </div>
 </template>
 
 <style scoped>
-/* Each group of the library sits in its own tile, as in the concept */
-.tile {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background-color: color-mix(in oklab, var(--background) 45%, transparent);
-  padding: 0.75rem;
+.badge {
+  position: absolute;
+  bottom: 0.375rem;
+  right: 0.375rem;
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--stage) 85%, transparent);
+  padding: 0 0.3rem;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  color: #fff;
+}
+.swatch {
+  aspect-ratio: 1;
+  min-height: 0;
+  height: auto;
+  border-radius: 0.375rem;
+  padding: 0;
+}
+:deep(.swatch[data-state="on"]) {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
 }
 </style>
