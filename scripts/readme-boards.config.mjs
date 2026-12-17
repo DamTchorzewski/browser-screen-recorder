@@ -28,7 +28,7 @@ export default {
       name: "hero",
       kind: "hero",
       desktop: ".scratch/readme-shots/desk-editor.png",
-      phone: ".scratch/readme-shots/mob-record.png",
+      phone: ".scratch/readme-shots/mob-studio.png",
     },
     {
       name: "record",
@@ -58,7 +58,9 @@ export default {
       name: "phones",
       kind: "phones",
       phones: [
-        { file: ".scratch/readme-shots/mob-record.png", label: "Record" },
+        { file: ".scratch/readme-shots/mob-studio.png", label: "Studio" },
+        { file: ".scratch/readme-shots/mob-canvas.png", label: "Canvas" },
+        { file: ".scratch/readme-shots/mob-zoom.png", label: "Auto-zoom and redact" },
         { file: ".scratch/readme-shots/mob-presets.png", label: "Presets" },
       ],
     },

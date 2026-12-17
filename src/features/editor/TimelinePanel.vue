@@ -336,7 +336,7 @@ function fullscreen(): void {
 const tickStep = computed(
   () =>
     [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find(
-      (s) => duration.value / s <= 8 * trackZoom.value,
+      (s) => duration.value / s <= (props.phone ? 4 : 8) * trackZoom.value,
     ) ?? 600,
 );
 /** Ruler ticks at every step. */
