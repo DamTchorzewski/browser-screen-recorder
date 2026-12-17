@@ -57,7 +57,7 @@ test.describe("export", () => {
     expect(Math.abs(frames - (await recordedSeconds(page)) * 10)).toBeLessThanOrEqual(1);
 
     // A 4K 60 fps export is slow enough to cancel.
-    await page.getByRole("button", { name: "Export", exact: true }).click();
+    await page.getByRole("button", { name: /^Export( Studio Cut)?$/ }).click();
     const dialog = page.getByRole("dialog", { name: "Export" });
     await dialog.getByRole("button", { name: "MP4", exact: true }).click();
     await dialog.getByRole("button", { name: "4K", exact: true }).click();

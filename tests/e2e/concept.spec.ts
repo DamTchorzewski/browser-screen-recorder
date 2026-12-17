@@ -21,7 +21,7 @@ test.describe("second concept pass", () => {
       .poll(async () => Number(await meter.getAttribute("aria-valuenow")))
       .toBeGreaterThan(5);
     await page.getByRole("button", { name: "Stop the check" }).click();
-    await expect(meter).toHaveCount(0);
+    await expect(meter).toHaveAttribute("aria-valuetext", "Microphone off");
 
     await recordClip(page, { seconds: 2, camera: false });
     const ducking = page.locator("summary", { hasText: "Audio ducking" });

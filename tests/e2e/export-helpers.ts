@@ -7,7 +7,7 @@ export async function exportAs(
   page: Page,
   { format, size, fps }: { format: string; size: string; fps: string },
 ): Promise<{ path: string; name: string }> {
-  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await page.getByRole("button", { name: /^Export( Studio Cut)?$/ }).click();
   const dialog = page.getByRole("dialog", { name: "Export" });
   await dialog.getByRole("button", { name: format, exact: true }).click();
   await dialog.getByRole("button", { name: size, exact: true }).click();

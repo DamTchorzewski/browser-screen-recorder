@@ -14,11 +14,13 @@ import { buttonVariants } from "@/components/ui/button";
 
 defineProps<{ name: string }>();
 const emit = defineEmits<{ confirm: [] }>();
+/** Open state: bound by a menu that opens the dialog itself, else the slotted trigger opens it. */
+const open = defineModel<boolean>("open", { default: false });
 </script>
 
 <template>
-  <AlertDialog>
-    <AlertDialogTrigger as-child>
+  <AlertDialog v-model:open="open">
+    <AlertDialogTrigger v-if="$slots.default" as-child>
       <slot />
     </AlertDialogTrigger>
     <AlertDialogContent>

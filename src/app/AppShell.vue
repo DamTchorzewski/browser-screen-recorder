@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { FolderOpen, Palette, ShieldCheck } from "@lucide/vue";
 import { RouterLink, RouterView, useRoute } from "vue-router";
 import BrandMark from "@/components/BrandMark.vue";
-import { liveMic } from "@/stores/live-mic";
+import { liveMic, recordingNow } from "@/stores/live-mic";
 import { usePhone } from "@/composables/usePhone";
 import { computed, defineAsyncComponent } from "vue";
-import ThemeSwitch from "@/components/ThemeSwitch.vue";
+import AppMenu from "./AppMenu.vue";
+import TopbarRecord from "./TopbarRecord.vue";
 import UpdatePrompt from "./UpdatePrompt.vue";
 
 const route = useRoute();
@@ -13,10 +13,7 @@ const MicMeter = defineAsyncComponent(() => import("@/features/recorder/MicMeter
 const phone = usePhone();
 /** The phone studio brings its own header and tab bar: the app bar steps aside there. */
 const bare = computed(() => phone.value && route.name === "project");
-const nav = [
-  { to: "/", label: "Projects", icon: FolderOpen },
-  { to: "/presets", label: "Presets", icon: Palette },
-] as const;
+const version = __APP_VERSION__;
 </script>
 
 <template>
@@ -29,58 +26,39 @@ const nav = [
   <div class="flex min-h-dvh flex-col" :class="bare ? '' : 'gap-3 p-2 sm:p-3'">
     <header
       v-if="!bare"
-      class="panel sticky top-2 z-40 flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 sm:top-3 sm:px-4"
+      class="panel sticky top-2 z-40 grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-3 py-2.5 sm:top-3 sm:px-5"
     >
-      <RouterLink
-        to="/"
-        class="flex items-center gap-2.5 rounded-md"
-        aria-label="FrameCraft, projects"
-      >
-        <BrandMark class="size-8" />
-        <span class="text-base font-semibold tracking-tight">FrameCraft</span>
-      </RouterLink>
-
-      <nav aria-label="Main" class="order-last w-full sm:order-none sm:w-auto">
-        <ul class="flex gap-1">
-          <li v-for="item in nav" :key="item.to">
-            <RouterLink
-              :to="item.to"
-              class="flex min-h-9 items-center gap-2 rounded-md px-3 text-muted-foreground hover:bg-hover hover:text-foreground aria-[current=page]:bg-secondary aria-[current=page]:text-foreground"
-              exact-active-class=""
-              active-class=""
-            >
-              <component :is="item.icon" class="size-4 shrink-0" aria-hidden="true" />
-              {{ item.label }}
-            </RouterLink>
-          </li>
-        </ul>
-      </nav>
-
-      <RouterLink
-        to="/record"
-        class="group flex min-h-9 items-center gap-2.5 rounded-full border border-input py-1 pr-4 pl-1.5 font-medium hover:bg-hover aria-[current=page]:border-transparent aria-[current=page]:bg-secondary sm:mx-auto"
-        :aria-current="route.name === 'record' ? 'page' : undefined"
-      >
-        <!-- The record ring: the signature around the red dot. -->
-        <span class="bg-ember grid size-6 place-items-center rounded-full" aria-hidden="true">
-          <span class="grid size-[1.125rem] place-items-center rounded-full bg-card">
-            <span class="size-2.5 rounded-full bg-record" />
-          </span>
-        </span>
-        Record
-      </RouterLink>
-      <MicMeter v-if="liveMic" :stream="liveMic" class="hidden sm:flex" />
-
-      <div class="ml-auto flex items-center gap-2 sm:ml-0">
-        <div id="topbar-actions" class="flex items-center gap-2" />
+      <div class="flex min-w-0 items-center gap-4">
         <RouterLink
-          to="/privacy"
-          class="hidden min-h-9 items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:text-foreground lg:flex"
+          to="/"
+          class="flex min-w-0 items-center gap-3 rounded-md"
+          aria-label="FrameCraft, projects"
         >
-          <ShieldCheck class="size-4 shrink-0" aria-hidden="true" />
-          Stays in this browser
+          <BrandMark class="size-10 shrink-0" />
+          <span class="hidden min-w-0 flex-col leading-tight sm:flex">
+            <span class="text-lg font-semibold tracking-tight">FrameCraft</span>
+            <span class="text-xs text-muted-foreground">v{{ version }}</span>
+          </span>
         </RouterLink>
-        <ThemeSwitch />
+        <span
+          v-if="recordingNow"
+          class="hidden items-center gap-2 rounded-full border border-record/40 bg-record/10 px-3 py-1 text-sm font-medium text-record md:flex"
+          role="status"
+        >
+          <span class="size-2 animate-pulse rounded-full bg-record" aria-hidden="true" />
+          Recording live
+        </span>
+        <div v-else id="topbar-status" class="hidden md:flex" />
+      </div>
+
+      <div class="flex items-center gap-3">
+        <TopbarRecord />
+        <MicMeter :stream="liveMic" class="hidden sm:flex" />
+      </div>
+
+      <div class="flex items-center justify-end gap-3">
+        <div id="topbar-actions" class="flex items-center gap-2" />
+        <AppMenu />
       </div>
     </header>
 

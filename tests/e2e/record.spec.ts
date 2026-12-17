@@ -25,8 +25,13 @@ test.describe("recording", () => {
     await expect(page).toHaveURL(/\/projects\/[\w-]+$/);
     const projectUrl = page.url();
     await page.reload();
+    await expect(page.getByRole("status").filter({ hasText: "Studio active" })).toBeVisible();
+    await page.getByRole("button", { name: "Project options" }).click();
+    await expect(page.getByRole("menu").getByText(/^Recording, /)).toBeVisible();
+    await expect(page.getByRole("menu").getByText(/with sound/)).toBeVisible();
+    await page.getByRole("menuitem", { name: "Rename" }).click();
     await expect(page.getByLabel("Project name")).toHaveValue(/^Recording, /);
-    await expect(page.getByText(/with sound/)).toBeVisible();
+    await page.keyboard.press("Escape");
 
     await expectAccessible(page);
     await page.emulateMedia({ colorScheme: "dark" });
