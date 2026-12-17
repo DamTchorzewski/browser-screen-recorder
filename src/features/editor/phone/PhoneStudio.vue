@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {
   AudioLines,
-  ChevronLeft,
   Droplet,
   EyeOff,
   Frame,
@@ -11,8 +10,8 @@ import {
   ScanSearch,
   ScanText,
   ScissorsLineDashed,
-  SkipBack,
-  SkipForward,
+  FastForward,
+  Rewind,
   ZoomIn,
 } from "@lucide/vue";
 import { computed, ref } from "vue";
@@ -28,7 +27,7 @@ import { addZoom, outputDuration, type Zoom } from "@/engine/timeline/edit";
 import ExportDialog from "@/features/export/ExportDialog.vue";
 import PresetThumb from "@/features/presets/PresetThumb.vue";
 import { usePresets } from "@/features/presets/usePresets";
-import { formatTimecode } from "@/lib/format";
+import ProjectMenu from "@/features/projects/ProjectMenu.vue";
 import AutoZoomCard from "../AutoZoomCard.vue";
 import StudioPreview from "../StudioPreview.vue";
 import TimelinePanel, { type TimelineSelection } from "../TimelinePanel.vue";
@@ -70,8 +69,8 @@ const emit = defineEmits<{
 
 type Tab = "canvas" | "zoom" | "blur" | "audio" | "presets";
 const TABS: { id: Tab; label: string; icon: typeof Frame; title: string }[] = [
-  { id: "canvas", label: "Canvas", icon: Frame, title: "Creative canvas controls" },
-  { id: "zoom", label: "Zoom", icon: ScanSearch, title: "Auto-zoom and Smart Redact" },
+  { id: "canvas", label: "Canvas", icon: Frame, title: "Creative Canvas Controls" },
+  { id: "zoom", label: "Zoom", icon: ScanSearch, title: "Auto-Zoom & Smart Redact" },
   { id: "blur", label: "Blur", icon: Droplet, title: "Smart Blur" },
   { id: "audio", label: "Audio", icon: AudioLines, title: "Sound" },
   { id: "presets", label: "Presets", icon: Layers, title: "Presets" },
@@ -92,9 +91,11 @@ const { playing, time, duration } = props.playback;
 const edit = props.history.edit;
 const edited = computed(() => (edit.value ? outputDuration(edit.value) : duration.value));
 const shown = computed(() => props.playback.outputTime.value ?? 0);
-const progress = computed(() =>
-  edited.value ? Math.min(100, (shown.value / edited.value) * 100) : 0,
-);
+/** Minutes and seconds with two digits each, as in the concept: 00:15 / 01:00. */
+function clock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
 const RATES = [1, 1.2, 1.5, 2] as const;
 function cycleRate(): void {
   const i = RATES.indexOf(props.playback.rate.value as (typeof RATES)[number]);
@@ -136,55 +137,64 @@ const ducking = computed(() => {
 <template>
   <div class="phone-studio flex min-h-dvh flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
     <header
-      class="sticky top-0 z-30 flex items-center gap-2 bg-background/90 px-3 py-2.5 backdrop-blur"
+      class="sticky top-0 z-30 flex items-center gap-3 bg-background/90 px-4 py-2.5 backdrop-blur"
     >
       <RouterLink
         to="/"
-        class="grid size-10 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground"
-        aria-label="Back to projects"
+        class="flex min-w-0 flex-1 items-center gap-3 rounded-md"
+        aria-label="FrameCraft, back to projects"
       >
-        <ChevronLeft class="size-5" aria-hidden="true" />
-      </RouterLink>
-      <BrandMark class="size-9 shrink-0" />
-      <div class="flex min-w-0 flex-1 flex-col">
-        <span class="truncate text-sm font-semibold">{{ project.name }}</span>
-        <span class="flex items-center gap-1.5 text-xs" role="status">
-          <span
-            class="size-1.5 rounded-full"
-            :class="project.status === 'interrupted' ? 'bg-warning' : 'bg-success'"
-            aria-hidden="true"
-          />
-          <span :class="project.status === 'interrupted' ? 'text-warning' : 'text-success'">{{
-            project.status === "interrupted" ? "Interrupted" : "Ready to edit"
-          }}</span>
+        <BrandMark class="size-10 shrink-0" />
+        <span class="flex min-w-0 flex-col leading-tight">
+          <span class="text-base font-semibold">FrameCraft</span>
+          <span class="flex items-center gap-1.5 text-xs" role="status">
+            <span
+              class="size-1.5 rounded-full"
+              :class="project.status === 'interrupted' ? 'bg-warning' : 'bg-success'"
+              aria-hidden="true"
+            />
+            <span :class="project.status === 'interrupted' ? 'text-warning' : 'text-success'">{{
+              project.status === "interrupted" ? "Interrupted" : "Studio Active"
+            }}</span>
+          </span>
         </span>
-      </div>
+      </RouterLink>
       <ExportDialog v-if="edit" :project="project" :style-value="style" :edit="edit" />
+      <ProjectMenu :project="project" />
     </header>
 
     <h1 class="sr-only">{{ project.name }}</h1>
 
-    <div class="px-2">
-      <StudioPreview
-        :project="project"
-        :style-value="style"
-        :background-image="backgroundImage"
-        :playback="playback"
-        :aim="aim"
-        :blur="blur"
-        @aim="(x, y, done) => emit('aim', x, y, done)"
-        @blur-box="(box, done) => emit('blurBox', box, done)"
-      />
-    </div>
+    <StudioPreview
+      bare
+      :project="project"
+      :style-value="style"
+      :background-image="backgroundImage"
+      :playback="playback"
+      :aim="aim"
+      :blur="blur"
+      @aim="(x, y, done) => emit('aim', x, y, done)"
+      @blur-box="(box, done) => emit('blurBox', box, done)"
+    />
 
-    <div class="flex flex-col gap-2 px-4 pt-3">
-      <div class="h-1 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
-        <div class="bg-ember h-full rounded-full" :style="{ width: `${progress}%` }" />
-      </div>
+    <div class="flex flex-col gap-1 px-4 pt-3">
+      <input
+        type="range"
+        class="phone-scrubber h-5 w-full"
+        min="0"
+        :max="duration"
+        step="0.01"
+        :value="time"
+        :style="{ '--fill': `${duration ? (time / duration) * 100 : 0}%` }"
+        aria-label="Playback position"
+        :aria-valuetext="`${clock(shown)} of ${clock(edited)}`"
+        :disabled="!playback.screen.value"
+        @input="playback.seek(Number(($event.target as HTMLInputElement).value))"
+      />
       <div class="flex items-center gap-1">
         <Button
+          variant="ghost"
           size="icon"
-          class="rounded-full"
           :aria-label="playing ? 'Pause' : 'Play'"
           :disabled="!playback.screen.value"
           @click="playback.toggle()"
@@ -193,7 +203,7 @@ const ducking = computed(() => {
           <Play v-else aria-hidden="true" class="translate-x-px fill-current" />
         </Button>
         <Button variant="ghost" size="icon" aria-label="Back 5 seconds" @click="playback.step(-5)">
-          <SkipBack aria-hidden="true" />
+          <Rewind class="fill-current" aria-hidden="true" />
         </Button>
         <Button
           variant="ghost"
@@ -201,19 +211,18 @@ const ducking = computed(() => {
           aria-label="Forward 5 seconds"
           @click="playback.step(5)"
         >
-          <SkipForward aria-hidden="true" />
+          <FastForward class="fill-current" aria-hidden="true" />
         </Button>
         <button
           type="button"
-          class="font-timecode ml-1 min-h-9 rounded-md bg-secondary px-2.5 text-xs"
+          class="font-timecode ml-1 min-h-8 rounded-md bg-secondary px-2.5 text-xs"
           :aria-label="`Preview speed ${playback.rate.value}×, change`"
           @click="cycleRate"
         >
-          {{ playback.rate.value }}×
+          {{ playback.rate.value }}x
         </button>
-        <span class="font-timecode ml-auto text-sm">
-          {{ formatTimecode(shown, 0) }}
-          <span class="text-muted-foreground">/ {{ formatTimecode(edited, 0) }}</span>
+        <span class="font-timecode ml-auto text-sm text-muted-foreground">
+          {{ clock(shown) }} / {{ clock(edited) }}
         </span>
       </div>
     </div>
@@ -360,3 +369,28 @@ const ducking = computed(() => {
     </nav>
   </div>
 </template>
+
+<style scoped>
+/* The scrubber above the transport: a thin line, ember up to the playhead, with a white thumb. */
+.phone-scrubber {
+  appearance: none;
+  background: linear-gradient(90deg, var(--primary) var(--fill), var(--secondary) var(--fill))
+    center / 100% 3px no-repeat;
+  cursor: pointer;
+}
+.phone-scrubber::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--input);
+}
+.phone-scrubber::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 9999px;
+  background: #fff;
+}
+</style>

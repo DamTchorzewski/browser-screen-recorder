@@ -129,7 +129,8 @@ await page.getByRole("button", { name: "Check the level" }).click();
 await page.waitForTimeout(1500);
 await shot("desk-record");
 await page.getByRole("button", { name: "Stop the check" }).click();
-for (const name of ["Camera bubble", "3-second countdown", "Microphone", "Sound from the screen"]) {
+// The camera bubble and the microphone stay on: the bubble with its ring and the waveform, as in the concept.
+for (const name of ["3-second countdown", "Sound from the screen"]) {
   const toggle = page.getByRole("switch", { name });
   if ((await toggle.getAttribute("aria-checked")) === "true") await toggle.click();
 }
@@ -151,7 +152,17 @@ const projectUrl = page.url();
 await page.getByRole("button", { name: "Play", exact: true }).click();
 await page.waitForTimeout(2600);
 await page.getByRole("button", { name: "Pause", exact: true }).click();
-await page.waitForTimeout(1200);
+// A split at the playhead (the diamond on the clip) and a blur region that follows the content: the Smart Redact
+// card on the stage lists it.
+const tools = page.getByRole("toolbar", { name: "Edit" });
+await tools.getByRole("button", { name: "Split" }).click();
+await tools.getByRole("button", { name: "Add blur" }).click();
+await page.getByRole("button", { name: "Follow content" }).click();
+await page.waitForFunction(() => !document.body.innerText.includes("Following the content"), null, {
+  timeout: 60_000,
+});
+await page.keyboard.press("Escape");
+await page.waitForTimeout(1500);
 await shot("desk-editor");
 await page.goto(`${BASE}/`);
 await page.waitForTimeout(1200);
@@ -202,8 +213,8 @@ await mp.getByTestId("import-file").setInputFiles({
   buffer: Buffer.from(clip, "base64"),
 });
 await mp.waitForURL(/\/projects\/[\w-]+$/);
-const tools = mp.getByRole("navigation", { name: "Studio tools" });
-await tools.getByRole("button", { name: "Zoom" }).click();
+const tabs = mp.getByRole("navigation", { name: "Studio tools" });
+await tabs.getByRole("button", { name: "Zoom" }).click();
 await mp.getByRole("button", { name: "Add a zoom at the playhead" }).click();
 await mp.keyboard.press("Escape");
 await mp.getByRole("button", { name: "Forward 5 seconds" }).click();
@@ -214,10 +225,12 @@ for (const [tab, name] of [
   ["Canvas", "mob-canvas"],
   ["Zoom", "mob-zoom"],
 ]) {
-  await tools.getByRole("button", { name: tab }).click();
+  await tabs.getByRole("button", { name: tab }).click();
+  // Watermark redact puts a region on the stage: the Smart Redact card shows it above the sheet.
+  if (tab === "Zoom") await mp.getByRole("switch", { name: "Watermark redact" }).click();
   await mp.waitForTimeout(900);
   await mp.screenshot({ path: `${OUT}/${name}.png` });
-  await tools.getByRole("button", { name: tab }).click();
+  await tabs.getByRole("button", { name: tab }).click();
 }
 await mp.goto(`${BASE}/presets`);
 await mp.waitForTimeout(1200);
