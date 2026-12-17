@@ -6,6 +6,7 @@ import {
   captureStreams,
   CaptureError,
   DEFAULT_CAPTURE,
+  describeCaptureError,
   type Capture,
   type CaptureOptions,
 } from "@/features/recorder/capture";
@@ -43,6 +44,31 @@ export const useRecorderStore = defineStore("recorder", () => {
 
   const busy = computed(() => phase.value !== "setup");
 
+  /** A microphone opened only to check its level before recording. */
+  const micCheck = shallowRef<MediaStream | null>(null);
+  /** The microphone the top-bar meter shows: the one being recorded, or the one being checked. */
+  const micStream = computed(() => capture.value?.microphone ?? micCheck.value);
+
+  async function startMicCheck(): Promise<void> {
+    if (micCheck.value) return;
+    error.value = null;
+    try {
+      const id = options.value.microphoneId;
+      micCheck.value = await navigator.mediaDevices.getUserMedia({
+        audio: id ? { deviceId: { exact: id } } : true,
+      });
+    } catch (e) {
+      error.value = describeCaptureError(e, "microphone");
+    }
+  }
+
+  function stopMicCheck(): void {
+    micCheck.value?.getTracks().forEach((t) => {
+      t.stop();
+    });
+    micCheck.value = null;
+  }
+
   function setThumbnailSource(source: (() => Promise<Blob | null>) | null): void {
     thumbnailSource = source;
   }
@@ -59,6 +85,7 @@ export const useRecorderStore = defineStore("recorder", () => {
   async function prepare(): Promise<void> {
     if (phase.value !== "setup") return;
     error.value = null;
+    stopMicCheck();
     phase.value = "starting";
     try {
       capture.value = await captureStreams(options.value);
@@ -110,6 +137,7 @@ export const useRecorderStore = defineStore("recorder", () => {
         height: c.height,
         offsetMs: 0,
         hasAudio: c.hasAudio,
+        ...(c.ducking !== null ? { ducking: c.ducking } : {}),
       },
     ];
     const tracks: SessionTrack[] = [
@@ -212,6 +240,10 @@ export const useRecorderStore = defineStore("recorder", () => {
     capture,
     projectId,
     lastSaved,
+    micCheck,
+    micStream,
+    startMicCheck,
+    stopMicCheck,
     prepare,
     begin,
     cancel,

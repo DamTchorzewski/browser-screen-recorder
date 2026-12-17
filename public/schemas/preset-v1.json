@@ -91,6 +91,10 @@
               "type": "number",
               "minimum": 80,
               "maximum": 540
+            },
+            "ring": {
+              "default": true,
+              "type": "boolean"
             }
           },
           "required": [

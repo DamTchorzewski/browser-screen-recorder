@@ -454,6 +454,14 @@ function onFile(event: Event): void {
             </ToggleGroupItem>
           </ToggleGroup>
         </div>
+        <div class="flex items-center justify-between gap-3">
+          <span id="camera-ring" class="text-sm">Ring around the bubble</span>
+          <Switch
+            :model-value="style.camera.ring"
+            aria-labelledby="camera-ring"
+            @update:model-value="(v) => patchCamera({ ring: v })"
+          />
+        </div>
         <div class="flex flex-col gap-2">
           <div class="flex items-baseline justify-between">
             <span class="text-sm" aria-hidden="true">Camera size</span>

@@ -112,3 +112,45 @@ describe("ProjectRepository", () => {
     expect(await repo.getAsset(assetId)).toBeUndefined();
   });
 });
+
+describe("importing a video", () => {
+  const probed = {
+    mimeType: "video/mp4",
+    width: 1170,
+    height: 2532,
+    durationMs: 4200,
+    hasAudio: true,
+  };
+
+  it("stores the file as the screen track of a ready project named after it", async () => {
+    const file = Object.assign(new Blob(["video bytes"], { type: "video/mp4" }), {
+      name: "Screen Recording 2026.mp4",
+    });
+    const project = await repo.importVideo(file, probed);
+    expect(project).toMatchObject({
+      name: "Screen Recording 2026",
+      status: "ready",
+      durationMs: 4200,
+      imported: true,
+      sizeBytes: file.size,
+    });
+    expect(project.tracks).toEqual([
+      {
+        kind: "screen",
+        mimeType: "video/mp4",
+        width: 1170,
+        height: 2532,
+        offsetMs: 0,
+        hasAudio: true,
+      },
+    ]);
+    const stored = await media.readTrack(project.id, "screen", "video/mp4");
+    expect(await stored?.text()).toBe("video bytes");
+    expect(await repo.get(project.id)).toMatchObject({ status: "ready" });
+  });
+
+  it("falls back to a dated name for a file without one", async () => {
+    const project = await repo.importVideo(new Blob(["x"]), probed);
+    expect(project.name).toBe(defaultProjectName(new Date(clock)));
+  });
+});

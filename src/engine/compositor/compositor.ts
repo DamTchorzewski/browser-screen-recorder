@@ -2,7 +2,7 @@ import { cameraCrop, computeLayout, fitCover, type FrameLayout, type Size } from
 import { FRAGMENT_SHADER, VERTEX_SHADER } from "./shaders";
 import type { ProjectStyle } from "./style";
 import type { CursorSprite } from "../analysis/cursor-sprite";
-import { zoomView, type ZoomState } from "../timeline/edit";
+import { followFocus, zoomView, type ZoomState } from "../timeline/edit";
 import { MAX_BLURS, type BlurState } from "../timeline/blur";
 
 /** Anything WebGL can upload as a texture: a playing video, a decoded VideoFrame, an ImageBitmap. */
@@ -38,6 +38,8 @@ export interface FrameInput {
   zoom?: ZoomState;
   /** The cursor at this moment; the recording is drawn as it is when missing. */
   cursor?: CursorInput;
+  /** Cursor follow: the point a zoom looks at instead of its aim (fraction of the recording's frame). */
+  follow?: { x: number; y: number } | null;
   /** Smart Blur regions at this moment (fractions of the recording's frame). */
   blurs?: BlurState[];
 }
@@ -75,6 +77,7 @@ const UNIFORMS = [
   "u_cam",
   "u_camRadius",
   "u_camCrop",
+  "u_camRing",
 ] as const;
 type Uniform = (typeof UNIFORMS)[number];
 
@@ -252,7 +255,14 @@ export class Compositor {
     gl.viewport(0, 0, output.width, output.height);
     gl.useProgram(this.program);
     gl.uniform2f(u.u_output, output.width, output.height);
-    const view = zoomView(input.zoom ?? { scale: 1, x: 0.5, y: 0.5 });
+    const win = layout.window;
+    const follow = input.follow
+      ? {
+          x: (win.x + input.follow.x * win.width) / output.width,
+          y: (win.y + input.follow.y * win.height) / output.height,
+        }
+      : null;
+    const view = zoomView(followFocus(input.zoom ?? { scale: 1, x: 0.5, y: 0.5 }, follow));
     gl.uniform4f(
       u.u_view,
       view.x * output.width,
@@ -325,6 +335,7 @@ export class Compositor {
       gl.uniform1i(u.u_hasCamera, 1);
       gl.uniform4f(u.u_cam, cam.rect.x, cam.rect.y, cam.rect.width, cam.rect.height);
       gl.uniform1f(u.u_camRadius, cam.radius);
+      gl.uniform1f(u.u_camRing, cam.ring);
       gl.uniform4f(u.u_camCrop, crop.x, crop.y, crop.width, crop.height);
     } else {
       gl.uniform1i(u.u_hasCamera, 0);

@@ -17,8 +17,18 @@ import {
 export class CursorFrames {
   private track: CursorTrack | null = null;
   private smoothed: CursorTrack["points"] = [];
+  /** A much calmer path for the camera to follow: the view should drift, not twitch. */
+  private calm: CursorTrack["points"] = [];
 
   constructor(private readonly aspect: number) {}
+
+  /** Where a zoom that follows the cursor looks at time t (fraction of the recording), or null. */
+  focus(track: CursorTrack | undefined, t: number): { x: number; y: number } | null {
+    if (!track) return null;
+    if (track !== this.track)
+      this.at(track, { smooth: false, size: 1, clicks: false, hideIdle: false }, t);
+    return cursorAt(this.calm, t);
+  }
 
   at(
     track: CursorTrack | undefined,
@@ -29,6 +39,7 @@ export class CursorFrames {
     if (track !== this.track) {
       this.track = track;
       this.smoothed = smoothPoints(track.points, 0.55);
+      this.calm = smoothPoints(track.points, 0.9);
     }
     const click = style.clicks ? clickAt(track, t) : null;
     // Without smoothing the recorded cursor stays; only the click ring is drawn, sized after it.

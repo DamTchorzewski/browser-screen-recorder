@@ -8,7 +8,10 @@ import {
   parseBlurs,
   removeBlur,
   setBlurTrack,
+  setWatermark,
   updateBlur,
+  watermarkOf,
+  WATERMARK_BOX,
   type Blur,
 } from "./blur";
 import { defaultEdit, parseEdit, type Edit } from "./edit";
@@ -103,5 +106,28 @@ describe("smart blur regions", () => {
     );
     expect(broken.segments).toHaveLength(1);
     expect(broken.blurs).toEqual([]);
+  });
+});
+
+describe("watermark redact", () => {
+  const empty = { segments: [{ id: "s", start: 0, end: 12, speed: 1 }], zooms: [], blurs: [] };
+
+  it("covers the whole recording with one still box in a corner", () => {
+    const { edit, id } = setWatermark(empty, true, 12);
+    const w = watermarkOf(edit);
+    expect(w?.id).toBe(id);
+    expect(w).toMatchObject({ start: 0, end: 12, watermark: true, tracked: false });
+    expect(blursAt(edit, 11.9)).toHaveLength(1);
+    expect(blursAt(edit, 0)[0]).toMatchObject(WATERMARK_BOX);
+  });
+
+  it("is added once and removed again, other regions untouched", () => {
+    const withBlur = addBlur(empty, 2, 12).edit;
+    const on = setWatermark(withBlur, true, 12).edit;
+    expect(setWatermark(on, true, 12).edit).toBe(on);
+    const off = setWatermark(on, false, 12).edit;
+    expect(off.blurs).toHaveLength(1);
+    expect(watermarkOf(off)).toBeUndefined();
+    expect(parseBlurs(on.blurs, 12).filter((b) => b.watermark)).toHaveLength(1);
   });
 });

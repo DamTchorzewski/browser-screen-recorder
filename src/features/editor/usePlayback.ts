@@ -17,6 +17,8 @@ export function usePlayback(project: Ref<Project | undefined>, edit: Ref<Edit | 
   const screen = shallowRef<HTMLVideoElement | null>(null);
   const playing = ref(false);
   const time = ref(0);
+  /** Preview speed on top of each segment's own (the speed chip); the export ignores it. */
+  const rate = ref(1);
   const duration = computed(() => (project.value?.durationMs ?? 0) / 1000);
   /** Where the playhead is in the edited video, or null inside a cut. */
   const outputTime = computed(() =>
@@ -51,7 +53,8 @@ export function usePlayback(project: Ref<Project | undefined>, edit: Ref<Edit | 
       time.value = end;
       return;
     }
-    if (s.playbackRate !== at.segment.speed) s.playbackRate = at.segment.speed;
+    const speed = at.segment.speed * rate.value;
+    if (s.playbackRate !== speed) s.playbackRate = speed;
     if (at.source !== s.currentTime) {
       s.currentTime = at.source;
       onSeek?.();
@@ -73,6 +76,11 @@ export function usePlayback(project: Ref<Project | undefined>, edit: Ref<Edit | 
     }
   }
 
+  function setRate(value: number): void {
+    rate.value = value;
+    follow();
+  }
+
   function seek(seconds: number): void {
     const s = screen.value;
     if (!s) return;
@@ -92,6 +100,8 @@ export function usePlayback(project: Ref<Project | undefined>, edit: Ref<Edit | 
     attach,
     playing,
     time,
+    rate,
+    setRate,
     outputTime,
     duration,
     edit,

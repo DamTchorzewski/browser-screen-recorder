@@ -52,6 +52,8 @@ export const styleSchema = z.object({
     shape: z.enum(CAMERA_SHAPES),
     /** Diameter (or side) in points. */
     size: z.number().min(80).max(540),
+    /** A ring in the signature colours around the bubble; missing on styles from before the second pass. */
+    ring: z.boolean().default(true),
   }),
   /** The cursor, once Auto-zoom has found it in the recording. */
   cursor: z.object({
@@ -90,7 +92,7 @@ export function defaultStyle(): ProjectStyle {
     padding: 96,
     radius: 18,
     shadow: { size: 60, opacity: 0.45 },
-    camera: { visible: true, position: "bottom-right", shape: "circle", size: 240 },
+    camera: { visible: true, position: "bottom-right", shape: "circle", size: 240, ring: true },
     cursor: { smooth: true, size: 1.25, clicks: true, hideIdle: true },
   };
 }

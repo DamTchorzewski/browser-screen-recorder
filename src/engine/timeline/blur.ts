@@ -39,6 +39,8 @@ export const blurSchema = z
     keys: z.array(blurKeySchema).min(1),
     /** True when the keys came from the tracker. */
     tracked: z.boolean(),
+    /** Watermark redact: a still box over the whole recording, kept to the full length. */
+    watermark: z.boolean().optional(),
   })
   .refine((b) => b.end > b.start, "a region ends after it starts");
 
@@ -204,6 +206,40 @@ export function setBlurTrack(edit: Edit, id: string, keys: BlurKey[]): Edit {
     ...edit,
     blurs: edit.blurs.map((b) => (b.id === id ? { ...b, keys: sorted, tracked: true } : b)),
   };
+}
+
+/** Where Watermark redact puts its box first: the bottom right corner, where logos usually sit. */
+export const WATERMARK_BOX: BlurBox = { x: 0.8, y: 0.86, width: 0.17, height: 0.1 };
+
+/** The Watermark redact region of an edit, if it has one. */
+export function watermarkOf(edit: Edit): Blur | undefined {
+  return edit.blurs.find((b) => b.watermark);
+}
+
+/**
+ * Turns Watermark redact on or off: a still blur over the whole recording (a logo, a channel badge, a name in a
+ * corner). It is an ordinary region otherwise: move it on the stage, change its effect and strength.
+ */
+export function setWatermark(
+  edit: Edit,
+  on: boolean,
+  duration: number,
+): { edit: Edit; id: string | null } {
+  const current = watermarkOf(edit);
+  if (!on) return { edit: current ? removeBlur(edit, current.id) : edit, id: null };
+  if (current) return { edit, id: current.id };
+  const id = newId();
+  const blur: Blur = {
+    id,
+    start: 0,
+    end: Math.max(0.1, duration),
+    mode: "pixelate",
+    strength: 1,
+    keys: [{ t: 0, ...WATERMARK_BOX }],
+    tracked: false,
+    watermark: true,
+  };
+  return { edit: { ...edit, blurs: [blur, ...edit.blurs].sort((a, b) => a.start - b.start) }, id };
 }
 
 export function removeBlur(edit: Edit, id: string): Edit {

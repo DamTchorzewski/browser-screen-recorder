@@ -25,7 +25,13 @@ import type { ProjectStyle } from "@/engine/compositor/style";
 import { CursorFrames } from "@/engine/analysis/cursor-frame";
 import { cursorSprite } from "@/engine/analysis/cursor-sprite";
 import type { CursorTrack } from "@/engine/analysis/track";
-import { outputDuration, outputToSource, zoomAt, type Edit } from "@/engine/timeline/edit";
+import {
+  autoZoomOf,
+  outputDuration,
+  outputToSource,
+  zoomAt,
+  type Edit,
+} from "@/engine/timeline/edit";
 import { blursAt } from "@/engine/timeline/blur";
 import { retime } from "@/engine/timeline/retime";
 import { gifDelays, GifWriter } from "./gif";
@@ -240,6 +246,9 @@ export async function runExport(
             camera:
               cameraTrack && style.camera.visible ? trackFrame(cameraFrame, cameraSize) : null,
             zoom: zoomAt(job.edit, sourceTimes[i] ?? 0),
+            follow: autoZoomOf(job.edit).follow
+              ? cursorFrames.focus(job.cursor ?? undefined, sourceTimes[i] ?? 0)
+              : null,
             blurs: blursAt(job.edit, sourceTimes[i] ?? 0),
             cursor: cursorFrames.at(job.cursor ?? undefined, style.cursor, sourceTimes[i] ?? 0),
           });

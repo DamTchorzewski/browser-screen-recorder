@@ -8,7 +8,7 @@ import { outputSize, type Size } from "@/engine/compositor/layout";
 import type { ProjectStyle } from "@/engine/compositor/style";
 import { CursorFrames } from "@/engine/analysis/cursor-frame";
 import { cursorSprite } from "@/engine/analysis/cursor-sprite";
-import { zoomAt, zoomView, type Zoom } from "@/engine/timeline/edit";
+import { autoZoomOf, zoomAt, zoomView, type Zoom } from "@/engine/timeline/edit";
 import { blurBoxAt, blursAt, clampBox, type Blur, type BlurBox } from "@/engine/timeline/blur";
 import { mediaStore } from "@/features/projects/services";
 import type { Playback } from "./usePlayback";
@@ -219,6 +219,10 @@ function draw(): void {
     camera: cameraUrl.value ? track(camera.value, cameraTrack.value) : null,
     cursor: cursorFrames.value.at(props.project.cursor, props.styleValue.cursor, time.value),
     zoom: edit && !unzoomed ? zoomAt(edit, time.value) : undefined,
+    follow:
+      edit && !unzoomed && autoZoomOf(edit).follow
+        ? cursorFrames.value.focus(props.project.cursor, time.value)
+        : null,
     blurs: edit ? blursAt(edit, time.value) : undefined,
   });
   const cw = canvas.value?.width ?? 1;
@@ -333,8 +337,9 @@ function onTime(): void {
   <div>
     <div>
       <div
+        id="studio-stage"
         ref="stage"
-        class="mx-auto w-full"
+        class="studio-stage mx-auto w-full"
         :style="{ maxWidth: `min(100%, calc(62vh * ${ratio}))` }"
       >
         <StageFrame :aspect="`${output.width} / ${output.height}`">
@@ -457,3 +462,14 @@ function onTime(): void {
     </div>
   </div>
 </template>
+
+<style scoped>
+/* The stage in fullscreen: the frame as large as the screen allows, on black. */
+.studio-stage:fullscreen {
+  display: grid;
+  max-width: none !important;
+  place-items: center;
+  background: #000;
+  padding: 2vmin;
+}
+</style>

@@ -8,10 +8,15 @@ import { useLiveQuery } from "@/composables/useLiveQuery";
 import DeleteProjectDialog from "@/features/projects/DeleteProjectDialog.vue";
 import { projects } from "@/features/projects/services";
 import ThumbImage from "@/features/projects/ThumbImage.vue";
+import ImportVideoButton from "@/features/projects/ImportVideoButton.vue";
+import { browserEnv, probeCapabilities } from "@/lib/capabilities";
 import { formatBytes, formatTimecode } from "@/lib/format";
 import { useRecorderStore } from "@/stores/recorder";
 
 const recorder = useRecorderStore();
+/** Phones and tablets cannot capture the screen: there, importing is the way in. */
+const canCapture =
+  probeCapabilities(browserEnv()).find((c) => c.id === "display-capture")?.available ?? false;
 const { data: list, loaded } = useLiveQuery(() => projects.list());
 const storage = ref<{ usage: number; quota: number } | null>(null);
 const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
@@ -44,9 +49,12 @@ async function remove(id: string): Promise<void> {
           allows
         </p>
       </div>
-      <Button as-child size="lg">
-        <RouterLink to="/record"><Clapperboard aria-hidden="true" />New recording</RouterLink>
-      </Button>
+      <div class="flex flex-wrap items-start gap-2">
+        <ImportVideoButton :variant="canCapture ? 'outline' : 'default'" />
+        <Button v-if="canCapture" as-child size="lg">
+          <RouterLink to="/record"><Clapperboard aria-hidden="true" />New recording</RouterLink>
+        </Button>
+      </div>
     </div>
 
     <section v-if="loaded && list?.length" aria-labelledby="list-title">
@@ -111,8 +119,14 @@ async function remove(id: string): Promise<void> {
         <div class="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
           <h2 id="empty-title" class="text-xl md:text-2xl">Nothing recorded yet</h2>
           <p class="max-w-[46ch] text-muted-foreground">
-            Record a screen, a window or a tab. The video and every edit stay in this browser;
-            nothing is uploaded.
+            <template v-if="canCapture">
+              Record a screen, a window or a tab, or import a video. The video and every edit stay
+              in this browser; nothing is uploaded.
+            </template>
+            <template v-else>
+              This browser cannot capture the screen. Record with your device's own screen recorder,
+              then import the video to edit and export it here. Nothing is uploaded.
+            </template>
           </p>
           <Button as-child variant="link">
             <RouterLink to="/privacy">How your recordings are stored</RouterLink>

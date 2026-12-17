@@ -1,4 +1,4 @@
-import { MIN_LENGTH, type Edit, type Zoom } from "../timeline/edit";
+import { autoZoomOf, MIN_LENGTH, type Edit, type Zoom } from "../timeline/edit";
 import type { CursorTrack } from "./track";
 
 /**
@@ -84,6 +84,7 @@ export function withSuggestedZooms(
   focus: (x: number, y: number) => { x: number; y: number },
 ): Edit {
   const zooms: Zoom[] = [...edit.zooms];
+  const level = autoZoomOf(edit).scale;
   for (const s of suggestions) {
     if (zooms.some((z) => s.start < z.end && z.start < s.end)) continue;
     const f = focus(s.x, s.y);
@@ -91,9 +92,10 @@ export function withSuggestedZooms(
       id: crypto.randomUUID(),
       start: s.start,
       end: s.end,
-      scale: s.scale,
+      scale: level ?? s.scale,
       x: Math.min(1, Math.max(0, f.x)),
       y: Math.min(1, Math.max(0, f.y)),
+      auto: true,
     });
   }
   if (zooms.length === edit.zooms.length) return edit;
