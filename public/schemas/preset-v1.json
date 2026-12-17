@@ -93,7 +93,6 @@
               "maximum": 540
             },
             "ring": {
-              "default": true,
               "type": "boolean"
             }
           },

@@ -457,7 +457,7 @@ function onFile(event: Event): void {
         <div class="flex items-center justify-between gap-3">
           <span id="camera-ring" class="text-sm">Ring around the bubble</span>
           <Switch
-            :model-value="style.camera.ring"
+            :model-value="style.camera.ring !== false"
             aria-labelledby="camera-ring"
             @update:model-value="(v) => patchCamera({ ring: v })"
           />

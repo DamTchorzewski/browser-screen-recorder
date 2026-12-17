@@ -2,13 +2,17 @@
 import { FolderOpen, Palette, ShieldCheck } from "@lucide/vue";
 import { RouterLink, RouterView, useRoute } from "vue-router";
 import BrandMark from "@/components/BrandMark.vue";
-import MicMeter from "@/features/recorder/MicMeter.vue";
-import { useRecorderStore } from "@/stores/recorder";
+import { liveMic } from "@/stores/live-mic";
+import { usePhone } from "@/composables/usePhone";
+import { computed, defineAsyncComponent } from "vue";
 import ThemeSwitch from "@/components/ThemeSwitch.vue";
 import UpdatePrompt from "./UpdatePrompt.vue";
 
 const route = useRoute();
-const recorder = useRecorderStore();
+const MicMeter = defineAsyncComponent(() => import("@/features/recorder/MicMeter.vue"));
+const phone = usePhone();
+/** The phone studio brings its own header and tab bar: the app bar steps aside there. */
+const bare = computed(() => phone.value && route.name === "project");
 const nav = [
   { to: "/", label: "Projects", icon: FolderOpen },
   { to: "/presets", label: "Presets", icon: Palette },
@@ -22,8 +26,9 @@ const nav = [
   >
     Skip to content
   </a>
-  <div class="flex min-h-dvh flex-col gap-3 p-2 sm:p-3">
+  <div class="flex min-h-dvh flex-col" :class="bare ? '' : 'gap-3 p-2 sm:p-3'">
     <header
+      v-if="!bare"
       class="panel sticky top-2 z-40 flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 sm:top-3 sm:px-4"
     >
       <RouterLink
@@ -64,7 +69,7 @@ const nav = [
         </span>
         Record
       </RouterLink>
-      <MicMeter v-if="recorder.micStream" :stream="recorder.micStream" class="hidden sm:flex" />
+      <MicMeter v-if="liveMic" :stream="liveMic" class="hidden sm:flex" />
 
       <div class="ml-auto flex items-center gap-2 sm:ml-0">
         <div id="topbar-actions" class="flex items-center gap-2" />

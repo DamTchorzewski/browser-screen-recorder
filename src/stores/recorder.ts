@@ -1,6 +1,7 @@
 import { useLocalStorage } from "@vueuse/core";
 import { defineStore } from "pinia";
-import { computed, ref, shallowRef } from "vue";
+import { computed, ref, shallowRef, watch } from "vue";
+import { liveMic } from "./live-mic";
 import type { TrackInfo } from "@/db/schema";
 import {
   captureStreams,
@@ -48,6 +49,9 @@ export const useRecorderStore = defineStore("recorder", () => {
   const micCheck = shallowRef<MediaStream | null>(null);
   /** The microphone the top-bar meter shows: the one being recorded, or the one being checked. */
   const micStream = computed(() => capture.value?.microphone ?? micCheck.value);
+  watch(micStream, (s) => {
+    liveMic.value = s;
+  });
 
   async function startMicCheck(): Promise<void> {
     if (micCheck.value) return;

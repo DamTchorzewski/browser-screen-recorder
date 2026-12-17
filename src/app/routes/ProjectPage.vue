@@ -11,6 +11,8 @@ import StudioPreview from "@/features/editor/StudioPreview.vue";
 import LibraryPanel from "@/features/editor/LibraryPanel.vue";
 import StyleInspector from "@/features/editor/StyleInspector.vue";
 import AutoZoomCard from "@/features/editor/AutoZoomCard.vue";
+import PhoneStudio from "@/features/editor/phone/PhoneStudio.vue";
+import { usePhone } from "@/composables/usePhone";
 import TimelinePanel, { type TimelineSelection } from "@/features/editor/TimelinePanel.vue";
 import { usePlayback } from "@/features/editor/usePlayback";
 import { updateZoom } from "@/engine/timeline/edit";
@@ -25,6 +27,7 @@ import { projects } from "@/features/projects/services";
 import { formatBytes } from "@/lib/format";
 
 const props = defineProps<{ id: string }>();
+const phone = usePhone();
 const router = useRouter();
 const { data: project, loaded } = useLiveQuery(() => projects.get(props.id), [() => props.id]);
 
@@ -103,7 +106,28 @@ const size = computed(() => (project.value ? formatBytes(project.value.sizeBytes
 </script>
 
 <template>
-  <template v-if="project">
+  <PhoneStudio
+    v-if="project && phone && style"
+    v-model:style-value="style"
+    v-model:selection="selection"
+    :project="project"
+    :background-image="backgroundImage"
+    :playback="playback"
+    :history="history"
+    :auto-zoom="autoZoom"
+    :quiet-cut="quietCut"
+    :smart-blur="smartBlur"
+    :assets="assets ?? []"
+    :aim="aimed"
+    :blur="selectedBlur"
+    :has-camera="hasCamera"
+    :can-hide-text="smartBlur.canHideText"
+    @aim="aim"
+    @blur-box="placeBlur"
+    @upload="addBackground"
+    @hide-text="hideText"
+  />
+  <template v-else-if="project">
     <Teleport v-if="style && history.edit.value" to="#topbar-actions" defer>
       <span
         class="hidden items-center gap-2 rounded-full bg-secondary px-3 py-1 text-xs font-medium md:flex"
